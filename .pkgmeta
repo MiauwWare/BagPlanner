@@ -1,0 +1,14 @@
+package-as: VendorPlanner
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
+ignore:
+  - CLAUDE.md
+  - .claude
+  - .github
+  - .gitignore
+  - .pkgmeta
+  - art
+  - tools

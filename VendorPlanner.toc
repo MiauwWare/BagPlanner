@@ -1,0 +1,17 @@
+## Interface: 16001
+## Title: VendorPlanner
+## Notes: Plan ahead: hover an item in your bags, press a keybind to mark it, and it is sold automatically the next time you visit a vendor. Made with love by Miauwware.
+## Author: Miauwware
+## Version: @project-version@
+## IconTexture: Interface\AddOns\VendorPlanner\media\logo
+## X-Curse-Project-ID: 1844528
+## SavedVariables: VendorPlannerDB
+## SavedVariablesPerCharacter: VendorPlannerCharDB
+## OptionalDeps: Baganator
+
+Core.lua
+Visuals.lua
+Hover.lua
+Seller.lua
+Settings.xml
+Settings.lua

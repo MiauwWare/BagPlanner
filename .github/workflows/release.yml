@@ -1,0 +1,31 @@
+# Builds and uploads VendorPlanner to CurseForge (and a GitHub release) whenever a
+# version tag is pushed, e.g.:  git tag v1.1.0 && git push origin v1.1.0
+#
+# One-time setup (see CLAUDE.md > Releasing):
+#   - Repo secret CF_API_KEY  = CurseForge API token (https://legacy.curseforge.com/account/api-tokens)
+#   - ## X-Curse-Project-ID in VendorPlanner.toc = your CurseForge project id
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+      - "!**-alpha**" # drop this line to also publish alpha tags
+
+permissions:
+  contents: write # create the GitHub release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      CF_API_KEY: ${{ secrets.CF_API_KEY }}
+      CF_API_TOKEN: ${{ secrets.CF_API_KEY }}
+      GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
+      GH_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # packager needs history/tags for versioning and changelog
+
+      - uses: BigWigsMods/packager@v2

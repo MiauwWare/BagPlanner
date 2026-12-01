@@ -1,0 +1,132 @@
+# VendorPlanner — project spec for AI assistants
+
+World of Warcraft: **Forever** addon (`## Interface: 16001`). Forever is Classic-era game rules on the
+**modern** client, so modern APIs exist (`C_Container`, `C_Item.GetItemGUID`, `TooltipDataProcessor`,
+the retail `Settings` API) while game data is Classic (backpack + 4 bags, no reagent bag).
+No external libraries; plain Lua/XML + Blizzard API. Optional integration: **Baganator**.
+
+Author / credit: **Miauwware** — "Made with love by Miauwware" must stay in the TOC (`## Author`,
+`## Notes`), the settings page (last row) and the changelog. Formerly named "JunkPlanner" (renamed
+before first release; no data migration was done).
+
+## What it does (user requirements — do not regress)
+
+1. While **not** at a vendor, the user hovers an item in their bags and presses a **configurable keybind**
+   (modifiers allowed, e.g. `V`, `ALT-J`, `CTRL-SHIFT-X`) to mark/unmark it "to sell".
+   Keybind is set in the addon's own settings (Esc > Options > AddOns > VendorPlanner).
+   **Default `V`** ("V for Vendor"): a bare key is deliberate — the user found modifier combos clunky, and the
+   override only exists while a bag item tooltip is shown (default `V` = nameplate toggle, lost only then).
+   **Keyboard only:** mouse-button bindings never fire while the cursor is over a UI frame (bag slots),
+   so the capture UI rejects mouse buttons and a one-time migration (`keyMigrated`) resets old
+   `ALT-J`/`BUTTON*` values to the default.
+2. Next time a merchant opens, marked items are **sold automatically** (toggleable; `/vplan sell` manual).
+3. **Per-instance, not per-itemID.** Two identical items, one marked → only that one is sold.
+4. **A stack is one unit.** Split 20 into 10+10, mark one stack → only that stack is sold.
+5. Marks **persist** across `/reload`, logout, restarts (SavedVariables).
+6. **One-shot.** Once sold, the mark is removed. Nothing is sold "again" later (buyback, new copies).
+7. **All settings are findable via the Options search box.**
+8. **As lightweight as possible** (see Performance rules).
+
+## Core design decisions
+
+- **Identity = item GUID** (`C_Item.GetItemGUID(ItemLocation)`). Unique per item instance/stack, stable
+  across sessions and bag moves/sorting. Never key marks by itemID or bag/slot.
+  - Splitting a stack: the original keeps its GUID (stays marked); the split-off part gets a new GUID.
+  - Dragging a marked stack *onto* another stack destroys the marked GUID → orphaned mark (cleanable with
+    `/vplan prune`). Stacking onto the marked one keeps the mark; the whole stack is sold. Accepted behavior.
+- **Keybind = override binding scoped to hover.** `SetOverrideBindingClick(VendorPlannerMarkButton, true, key, ...)`
+  only while the real `GameTooltip` shows a bag item; cleared otherwise. Bindings are protected in combat →
+  cleared on `PLAYER_REGEN_DISABLED`, re-synced on `PLAYER_REGEN_ENABLED`; no marking in combat (by design).
+- **Hover detection** = `TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item)` using
+  `data.guid`, filtered to `tooltip == GameTooltip` (Baganator/Syndicator scanning tooltips must be ignored).
+  Cleared on `OnTooltipCleared`/`OnHide`; every refresh is clear → post-call. Binding sync deferred one frame.
+  Fallback without the processor: `hooksecurefunc(GameTooltip, "SetBagItem")`.
+- **Selling safety** (`Seller.lua`):
+  - `C_Container.UseContainerItem` is only called while `merchantOpen` (`MERCHANT_SHOW`/`MERCHANT_CLOSED`).
+    Outside a merchant that call would *use/equip/consume* the item. **Never relax this guard.**
+  - Throttled: ticker 0.25s, ≤6 sells/tick, ≤3 attempts/item, hard stop ~20s. Ticker exists only during a sale.
+  - A mark is removed when its GUID **disappears from carried bags during the session** (sold by us, by hand,
+    or another vendor addon like NightVend). After `MERCHANT_CLOSED`, in-flight sales re-checked 1.5s later.
+  - `hasNoValue` items cannot be marked and are skipped at sale time.
+  - Only carried bags (0..NUM_BAG_SLOTS) are sold from. Banked marked items stay marked.
+
+## Settings panel (`Settings.lua` + `Settings.xml`) — read before touching
+
+- Uses `Settings.RegisterVerticalLayoutCategory` + `RegisterProxySetting` + `Settings.CreateCheckbox` /
+  `CreateSettingsButtonInitializer(..., addSearchTags=true)` so everything is searchable. A *canvas* layout
+  (`RegisterCanvasLayoutCategory`) is NOT searchable — don't go back to it.
+- The keybind row is a custom template created with `Settings.CreateSettingInitializer`, pattern copied from
+  LFGForever (works on this client). **Taint rules**: custom row templates inherit no Blizzard *row*
+  template/mixin and declare no XML scripts; never use `CreateKeybindingEntryInitializer` (taints the
+  settings search and Blizzard's keybinding page).
+- **Key capture bug to never reintroduce:** `SetScript("OnKeyDown", ...)` implicitly enables keyboard input,
+  so a frame with a permanent OnKeyDown handler swallows *all* keys whenever visible (game "freezes").
+  The handler is attached only in `StartCapture` and removed (+ `EnableKeyboard(false)`) in `StopCapture`,
+  which also runs on button hide and row release.
+
+## Performance rules
+
+- Zero work while idle: no OnUpdate, no BAG_UPDATE listeners, no tickers outside a sale.
+- `markCount` is cached; every hot path (`IsSlotMarked`, overlays, Baganator widget, `MERCHANT_SHOW`)
+  returns immediately when nothing is marked.
+- GUID lookups reuse one `ItemLocation` object (`scratchLoc`) and check `GetContainerItemID` first
+  (empty slots skip the GUID call).
+- Bag overlays piggy-back on Blizzard's own container refresh hooks; no own bag scans.
+- Seller builds one `guid → bag*1000+slot` index per tick (`VP:IndexMarkedInBags`) instead of a scan per item.
+- Settings rows are built lazily by Blizzard; nothing UI-related is created at load except the hidden
+  bind button and the event frame.
+
+## Files
+
+| File | Responsibility |
+|---|---|
+| `VendorPlanner.toc` | Metadata, SavedVariables, load order (Core → Visuals → Hover → Seller → Settings.xml → Settings.lua). |
+| `Core.lua` | DB init/defaults, GUID helpers, mark API (`VP:Mark/Unmark/Toggle/IsMarked/IsSlotMarked/FindInBags/IndexMarkedInBags/Prune/PrintList`), event bus (`ns.RegisterEvent`), `ns.OnMarksChanged`, slash commands (`ns.RunCommand`). |
+| `Visuals.lua` | Tooltip lines (`ns.DecorateTooltip`), coin overlay on Blizzard bag buttons, Baganator corner widget `vendorplanner_marked`. |
+| `Hover.lua` | Hover state, scoped override binding (`ns.SyncBinding`), `ns.ToggleHovered`. |
+| `Seller.lua` | Merchant session / selling loop. |
+| `Settings.xml` / `Settings.lua` | Row templates + mixins, settings category, `ns.OpenSettings`. |
+| `.pkgmeta`, `.github/workflows/release.yml`, `CHANGELOG.md` | CurseForge packaging/release. |
+| `tools/make_logo.py` | Dependency-free logo generator (SDF shapes, writes PNG/TGA by hand). Edit the design there and rerun `python tools/make_logo.py`; never hand-edit the outputs. |
+| `media/logo.tga` | 64x64 32-bit TGA in-game icon (`## IconTexture`, path without extension). Shipped. |
+| `art/logo.png`, `art/logo-64.png` | 512px CurseForge avatar + 64px preview. Not shipped (`.pkgmeta` ignores `art/`, `tools/`). |
+
+Logo design: a slightly tilted clipboard with a sell-list (two ticked boxes = marked items, one empty)
+and a cat-eared gold coin in front (vendor money; the cat ears are the Miauwware signature), on a purple
+rounded tile with a gold rim, sparkle top-right. Must stay readable at 64px — check `art/logo-64.png`. Original artwork — keep it that way (no Blizzard icon assets).
+
+Shared state lives on the addon namespace `ns`; `_G.VendorPlanner` exposes the `VP` API.
+
+## Saved data
+
+- `VendorPlannerDB` (account): `keybind` (string, `""` = disabled), `autoSell`, `announce`, `showOverlay`, `showHint`.
+- `VendorPlannerCharDB` (per character): `marks[guid] = { itemID, link, count, markedAt }`.
+  `link`/`count` are display-only (refreshed when listing/selling); the GUID key is the source of truth.
+- New settings: add to `ns.DEFAULTS` (Core.lua) and a `Proxy(...)` row in Settings.lua.
+
+## Slash commands
+
+`/vplan` or `/vendorplanner` → settings · `list` · `sell` (at vendor) · `prune` (needs bank open, or `prune force`) · `clear`.
+
+## Releasing (CurseForge)
+
+Automated with BigWigsMods/packager (GitHub Action, `.github/workflows/release.yml`). The packager maps
+`## Interface: 16001` to its `forever` game type and uploads for WoW Forever.
+
+- `## Version: @project-version@` is replaced from the git tag at package time (in-game shows the tag).
+- Release = add notes to `CHANGELOG.md`, commit, `git tag vX.Y.Z`, `git push --follow-tags`.
+  Tags containing `alpha`/`beta` are uploaded with that release type.
+- One-time setup: CurseForge project created → its id in `## X-Curse-Project-ID` (currently placeholder `0`);
+  GitHub repo with secret `CF_API_KEY` (CurseForge API token).
+- `.pkgmeta` excludes CLAUDE.md, .github, etc. from the zip.
+
+## Conventions
+
+- Guard APIs that might not exist on this client. Language-server warnings on guarded fallbacks and on
+  Settings globals (`CreateSettingsButtonInitializer`, `DefaultTooltipMixin`, …) are expected.
+- No taint: never touch secure frames or call protected functions; only insecure frames/hooks.
+- Chat output via `ns.Print`. Only edit inside `VendorPlanner/` (the AddOns folder holds third-party addons).
+- Testing is manual in-game (`/reload`): mark/unmark via key, `/vplan list`, split a stack and mark one half,
+  mark one of two identical items, `/reload` then vendor, buy back a sold item (must not be re-sold), enter
+  combat while hovering (binding must release), open settings and type normally (no key swallowing), search
+  "sell"/"keybind" in Options.
