@@ -6,15 +6,16 @@ local _, ns = ...
 -- Newest first. Blocks: { "h", title } | { "li", level, text } | { "p", text }.
 function ns.GetChangelogData()
 	return {
-		{ version = "Unreleased", date = nil, blocks = {
+		{ version = "v1.1.0", date = "2026-12-02", blocks = {
 			{ "h", "New" },
 			{ "li", 1, "|cffffd100Minimap button|r: left-click opens the sell list, right-click opens the settings, Shift-click shows what's new, drag to move it. Can be hidden in the settings." },
-			{ "li", 1, "|cffffd100Sell list window|r (also |cff8fd3ff/vplan window|r): every marked item with its icon, stack size and vendor value, plus the total." },
+			{ "li", 1, "|cffffd100Sell list window|r (left-click the minimap button or |cff8fd3ff/vplan window|r): every marked item with its icon, stack size and vendor value, plus the total." },
 			{ "li", 2, "Resize it vertically; it remembers its size and position." },
 			{ "li", 2, "Hover an item for its tooltip. Right-click it (or press your key while hovering) to remove it from the list." },
-			{ "li", 1, "|cffffd100What's new window|r (|cff8fd3ff/vplan changelog|r, Shift-click the minimap button, or the settings): the changes of every version. After an update you get one chat line; turn on \"Show what's new after an update\" to have the window open by itself instead." },
+			{ "li", 1, "|cffffd100What's new window|r (|cff8fd3ff/vplan changelog|r, Shift-click the minimap button, or the settings): the changes of this and every earlier version." },
+			{ "li", 2, "After an update you get one chat line. Turn on \"Show what's new after an update\" to have the window open by itself instead." },
 			{ "h", "Fixed" },
-			{ "li", 1, "Selling many items at once no longer leaves some behind: items the vendor did not take are retried until everything marked is sold." },
+			{ "li", 1, "Selling many marked items at once no longer leaves some behind: items the vendor did not take are retried until everything marked is sold." },
 			{ "li", 1, "Removed the small hitch when marking an item, most noticeable with Baganator's category view." },
 		} },
 		{ version = "v1.0.0", date = "2026-12-01", blocks = {
