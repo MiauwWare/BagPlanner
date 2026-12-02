@@ -6,6 +6,7 @@ manual-changelog:
 
 ignore:
   - AGENTS.md
+  - RELEASING.md
   - .github
   - .gitignore
   - .pkgmeta

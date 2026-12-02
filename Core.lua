@@ -22,6 +22,9 @@ ns.DEFAULTS = {
     showMinimap = true, -- minimap button (left-click: sell list, right-click: settings)
     minimapAngle = 225, -- degrees around the minimap
     listWindow = {},    -- sell list window: point, relPoint, x, y, height
+    showWhatsNew = false,   -- opt-in: open the What's new window once after an update (else a chat line)
+    changelogWindow = {},   -- What's new window: point, relPoint, x, y, height
+    -- lastSeenVersion (no default): the addon version the player last logged in with
 }
 
 ns.CHAR_DEFAULTS = {
@@ -282,6 +285,7 @@ end)
 ns.RegisterEvent("ADDON_LOADED", function(_, name)
     if name ~= ADDON then return end
     events:UnregisterEvent("ADDON_LOADED")
+    ns.isNewInstall = VendorPlannerDB == nil -- no "what's new" on a first install
     VendorPlannerDB = ApplyDefaults(VendorPlannerDB or {}, ns.DEFAULTS)
     -- One-time: move pre-release installs off the old default (ALT-J) and off mouse buttons, which
     -- cannot work over bag slots.
@@ -313,6 +317,8 @@ function ns.RunCommand(msg)
         VP:PrintList()
     elseif cmd == "window" or cmd == "show" then
         if ns.ToggleSellList then ns.ToggleSellList() end
+    elseif cmd == "changelog" or cmd == "whatsnew" or cmd == "news" or cmd == "changes" then
+        if ns.ToggleChangelog then ns.ToggleChangelog() end
     elseif cmd == "sell" then
         if ns.Seller and ns.Seller:IsMerchantOpen() then ns.Seller:Start(true)
         else ns.Print("Open a vendor first.") end
@@ -328,7 +334,7 @@ function ns.RunCommand(msg)
         VP:UnmarkAll()
         ns.Print("All marks cleared.")
     else
-        ns.Print("Commands: /vplan [config] | window | list | sell | prune | clear")
+        ns.Print("Commands: /vplan [config] | window | changelog | list | sell | prune | clear")
     end
 end
 
