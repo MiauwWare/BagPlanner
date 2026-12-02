@@ -6,7 +6,7 @@ local _, ns = ...
 -- Newest first. Blocks: { "h", title } | { "li", level, text } | { "p", text }.
 function ns.GetChangelogData()
 	return {
-		{ version = "v1.0.1", date = "2026-12-02", blocks = {
+		{ version = "Unreleased", date = nil, blocks = {
 			{ "h", "New" },
 			{ "li", 1, "|cffffd100Minimap button|r: left-click opens the sell list, right-click opens the settings, Shift-click shows what's new, drag to move it. Can be hidden in the settings." },
 			{ "li", 1, "|cffffd100Sell list window|r (also |cff8fd3ff/vplan window|r): every marked item with its icon, stack size and vendor value, plus the total." },
