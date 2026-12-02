@@ -89,15 +89,17 @@ before first release; no data migration was done).
 
 | File | Responsibility |
 |---|---|
-| `VendorPlanner.toc` | Metadata, SavedVariables, load order (Core → Visuals → Hover → Seller → SellList → Minimap → Settings.xml → Settings.lua). |
+| `VendorPlanner.toc` | Metadata, SavedVariables, load order (Core → Visuals → Hover → Seller → SellList → Minimap → ChangelogData → Changelog → Settings.xml → Settings.lua). |
 | `Core.lua` | DB init/defaults, GUID helpers, mark API (`VP:Mark/Unmark/Toggle/IsMarked/IsSlotMarked/FindInBags/IndexMarkedInBags/Prune/PrintList`), event bus (`ns.RegisterEvent`), `ns.OnMarksChanged`, slash commands (`ns.RunCommand`). |
 | `Visuals.lua` | Tooltip lines (`ns.DecorateTooltip`), coin overlay on Blizzard bag buttons, Baganator corner widget `vendorplanner_marked`. |
 | `Hover.lua` | Hover state, scoped override binding (`ns.SyncBinding`), `ns.ToggleHovered`. |
 | `Seller.lua` | Merchant session / selling loop. |
 | `SellList.lua` | Sell list window (`ns.ToggleSellList`, `ns.GetSellSummary`): rows `Nx [icon][link] value` + total, title "VendorPlanner - Sell List (N)", vertical resize, position saved in `db.listWindow`. |
 | `Minimap.lua` | Minimap button (`ns.UpdateMinimapButton`): left = sell list, right = settings, drag = `db.minimapAngle`. |
+| `ChangelogData.lua` | **GENERATED** from `CHANGELOG.md` by `tools/make_changelog.py`. Never edit by hand. |
+| `Changelog.lua` | What's new window (`ns.ShowChangelog/ToggleChangelog`): version list left, notes right; after an update: one chat line, or the window if the user opted in (`showWhatsNew`, default **off** by user choice; `db.lastSeenVersion`). |
 | `Settings.xml` / `Settings.lua` | Row templates + mixins, settings category, `ns.OpenSettings`. |
-| `.pkgmeta`, `.github/workflows/release.yml`, `CHANGELOG.md` | CurseForge packaging/release. |
+| `.pkgmeta`, `.github/workflows/release.yml`, `CHANGELOG.md`, `RELEASING.md` | CurseForge packaging/release (how-to: `RELEASING.md`). |
 | `tools/make_logo.py` | Dependency-free logo generator (SDF shapes, writes PNG/TGA by hand). Edit the design there and rerun `python tools/make_logo.py`; never hand-edit the outputs. |
 | `media/logo.tga` | 64x64 32-bit TGA in-game icon (`## IconTexture`, path without extension). Shipped. |
 | `art/logo.png`, `art/logo-64.png` | 512px CurseForge avatar + 64px preview. Not shipped (`.pkgmeta` ignores `art/`, `tools/`). |
@@ -110,27 +112,36 @@ Shared state lives on the addon namespace `ns`; `_G.VendorPlanner` exposes the `
 
 ## Saved data
 
-- `VendorPlannerDB` (account): `keybind` (string, `""` = disabled), `autoSell`, `announce`, `showOverlay`, `showHint`, `showMinimap`;
-  UI state (no settings row): `minimapAngle`, `listWindow`.
+- `VendorPlannerDB` (account): `keybind` (string, `""` = disabled), `autoSell`, `announce`, `showOverlay`, `showHint`, `showMinimap`, `showWhatsNew`;
+  UI state (no settings row): `minimapAngle`, `listWindow`, `changelogWindow`, `lastSeenVersion`.
 - `VendorPlannerCharDB` (per character): `marks[guid] = { itemID, link, count, markedAt }`.
   `link`/`count` are display-only (refreshed when listing/selling); the GUID key is the source of truth.
 - New settings: add to `ns.DEFAULTS` (Core.lua) and a `Proxy(...)` row in Settings.lua.
 
 ## Slash commands
 
-`/vplan` or `/vendorplanner` → settings · `window` (sell list) · `list` · `sell` (at vendor) · `prune` (needs bank open, or `prune force`) · `clear`.
+`/vplan` or `/vendorplanner` → settings · `window` (sell list) · `changelog` (what's new) · `list` · `sell` (at vendor) · `prune` (needs bank open, or `prune force`) · `clear`.
 
 ## Releasing (CurseForge)
 
-Automated with BigWigsMods/packager (GitHub Action, `.github/workflows/release.yml`). The packager maps
-`## Interface: 16001` to its `forever` game type and uploads for WoW Forever.
+**Follow [RELEASING.md](RELEASING.md)** (single source for humans and AI): version numbers, changelog,
+tagging, checks, troubleshooting. Pushing a release tag publishes to all players: never tag or push a
+release without the user's explicit go-ahead for that version.
 
-- `## Version: @project-version@` is replaced from the git tag at package time (in-game shows the tag).
-- Release = add notes to `CHANGELOG.md`, commit, `git tag vX.Y.Z`, `git push --follow-tags`.
-  Tags containing `alpha`/`beta` are uploaded with that release type.
-- One-time setup: CurseForge project created → its id in `## X-Curse-Project-ID` (currently placeholder `0`);
-  GitHub repo with secret `CF_API_KEY` (CurseForge API token).
-- `.pkgmeta` excludes CLAUDE.md, .github, etc. from the zip.
+In short: tag `vX.Y.Z` → GitHub Action (`.github/workflows/release.yml`) runs
+`tools/make_changelog.py --check`, then BigWigsMods/packager uploads to CurseForge (project `1844528`, game
+type `forever` from `## Interface: 16001`) and creates a GitHub release. `## Version: @project-version@` is
+filled in from the tag. `.pkgmeta` lists the developer-only files that are not shipped.
+
+### Changelog (single source: `CHANGELOG.md`)
+
+`CHANGELOG.md` feeds both CurseForge (`.pkgmeta` manual-changelog) and the in-game What's new window via
+the generated `ChangelogData.lua`. Write notes for players. Keep to the supported Markdown subset (see the
+script's docstring): `## vX.Y.Z (date)`, `### New/Improved/Fixed/Removed` (colored in game), `-` bullets
+(2-space nesting), paragraphs, `**bold**`, `` `code` ``. New work goes under `## Unreleased` (shown only in
+dev checkouts, as "In development"). Always regenerate after editing (`python tools/make_changelog.py`).
+Data is wrapped in `ns.GetChangelogData()`, so nothing is built until the window opens; the window only
+renders the selected version from pooled font strings.
 
 ## Conventions
 
