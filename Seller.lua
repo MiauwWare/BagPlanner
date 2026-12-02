@@ -20,6 +20,7 @@ local STALL_TICKS = 40   -- ~8s in which nothing left the bags -> stop
 local MAX_TICKS = 1500   -- absolute safety stop (~5 min)
 
 local floor = math.floor
+local GetSellBlockReason = ns.Compat.GetSellBlockReason
 local merchantOpen = false
 local session = nil
 
@@ -65,6 +66,10 @@ local function Finish()
     for _, e in ipairs(s.skipped) do
         ns.Print(("%s has no vendor value; it stays marked. Unmark it or /vplan prune."):format(e.link or "An item"))
     end
+    for _, e in ipairs(s.blocked) do
+        ns.Print(("%s is still %s, so it was not sold automatically (the vendor would ask to confirm). It stays marked: sell it by hand, or it is sold once the timer runs out.")
+            :format(e.link or "An item", e.block))
+    end
     local stuck = 0
     for guid in pairs(s.pending) do
         if VP:IsMarked(guid) and not inFlight[guid] then stuck = stuck + 1 end
@@ -106,10 +111,16 @@ local function Step()
                 e.link = info.hyperlink or e.link
                 e.count = info.stackCount or e.count
             end
+            -- Checked once per item per visit: selling these opens a confirmation popup (Compat.lua).
+            if e.block == nil then e.block = GetSellBlockReason(bag, slot) or false end
             if info and info.hasNoValue then
                 s.pending[guid] = nil
                 s.dropped[guid] = true
                 s.skipped[#s.skipped + 1] = e
+            elseif e.block then
+                s.pending[guid] = nil
+                s.dropped[guid] = true
+                s.blocked[#s.blocked + 1] = e
             elseif info and info.isLocked then
                 active = active + 1 -- sale in flight (or item on cursor); wait
             elseif e.attempts >= MAX_ATTEMPTS then
@@ -140,7 +151,7 @@ function Seller:Start(manual)
         return
     end
     -- Step() picks up every marked item in the bags (now and on each later pass).
-    session = { pending = {}, dropped = {}, sold = {}, skipped = {}, ticks = 0, lastProgress = 0 }
+    session = { pending = {}, dropped = {}, sold = {}, skipped = {}, blocked = {}, ticks = 0, lastProgress = 0 }
     session.ticker = C_Timer.NewTicker(TICK, Step)
     Step()
 end

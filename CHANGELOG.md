@@ -1,5 +1,18 @@
 # VendorPlanner
 
+## Unreleased
+
+### New
+
+- **Retail support.** VendorPlanner now works on Retail as well as WoW Forever, from the same download.
+  - Marked items in your reagent bag are sold too.
+  - The coin icon also shows in Retail's combined bags view.
+
+### Fixed
+
+- `/vplan prune` at the bank no longer removes marks from items stored in your bank tabs.
+- Items the vendor would ask you to confirm (still refundable or still tradeable) are no longer sent to the vendor over and over. They stay marked and you get a chat note.
+
 ## v1.1.0 (2026-12-02)
 
 ### New

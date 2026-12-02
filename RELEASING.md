@@ -6,7 +6,8 @@ assistants: follow the steps in order.
 Publishing is automatic once a version tag is pushed: the GitHub Action in
 `.github/workflows/release.yml` checks the changelog, then runs the
 [BigWigsMods packager](https://github.com/BigWigsMods/packager), which zips the addon, uploads it to
-CurseForge for **WoW Forever** (it maps `## Interface: 16001` to Forever) and creates a GitHub release.
+CurseForge for **WoW Forever and Retail** (one file, tagged with every client on the TOC's
+`## Interface:` line) and creates a GitHub release.
 
 - Repository: https://github.com/MiauwWare/VendorPlanner
 - CurseForge project id: `1844528` (in `VendorPlanner.toc` as `## X-Curse-Project-ID`)
@@ -61,7 +62,9 @@ git merge <feature-branch>
 
 ## 3. Test in game
 
-Copy or keep the addon in `Interface/AddOns/VendorPlanner`, `/reload`, and check at least:
+Test on **both** clients: `_forever_/Interface/AddOns/VendorPlanner` and `_retail_/Interface/AddOns/VendorPlanner`
+(copy the folder, or link it: `mklink /J` from an admin prompt). `/vplan help` prints which client the
+addon thinks it is on. `/reload`, and check at least:
 
 - [ ] No Lua errors on login or `/reload` (turn on `/console scriptErrors 1`).
 - [ ] Hover a bag item, press the keybind: it is marked (coin icon, tooltip line); press again: unmarked.
@@ -75,6 +78,8 @@ Copy or keep the addon in `Interface/AddOns/VendorPlanner`, `/reload`, and check
       typing in the search box works (no key swallowing).
 - [ ] Enter combat while hovering a bag item: the key keeps its normal function.
 - [ ] Anything specific to the changes in this release.
+- [ ] Retail only: an item in the reagent bag is marked and sold; the coin icon shows in the combined
+      bags view; `/vplan prune` at the bank keeps marks on items in the bank and warband bank.
 
 ## 4. Update the changelog
 
@@ -123,8 +128,8 @@ would never reach GitHub, and nothing would be published.
 
 1. GitHub → **Actions** → the *Release* run for the tag must be green
    (or `gh run list --workflow release.yml` / `gh run watch`).
-2. CurseForge project → **Files**: the new file is there, game version WoW Forever, the changelog is
-   shown. Files can take a few minutes to be approved and appear.
+2. CurseForge project → **Files**: the new file is there with game versions for **both** WoW Forever
+   and Retail, and the changelog is shown. Files can take a few minutes to be approved and appear.
 3. GitHub → **Releases**: a release for the tag with the zip.
 4. Optional: install the CurseForge zip in a clean AddOns folder and log in. The version in game (and in
    the What's new window, "Installed:") must be the tag.
@@ -155,8 +160,40 @@ git push origin v1.2.0
 https://legacy.curseforge.com/account/api-tokens and update the repository secret `CF_API_KEY`
 (GitHub → Settings → Secrets and variables → Actions). Then re-run the failed job in GitHub Actions.
 
-**File shows the wrong game version on CurseForge.** Check `## Interface: 16001` in `VendorPlanner.toc`.
-When WoW Forever's interface number changes, update it there (and test) before releasing.
+**"Check supported clients in TOC" failed.** The `## Interface:` line in `VendorPlanner.toc` lost its
+Forever (16xxx) or Retail (12xxxx) number. Put it back (see Supported clients).
+
+**File shows the wrong game version on CurseForge**, or the packager log says
+`No CurseForge game version match for "…"`: the interface number on the TOC line is not one CurseForge
+knows yet (the packager then uses the closest older one). Usually fine for a new PTR build; otherwise
+correct the number.
+
+---
+
+## Supported clients
+
+One TOC, one zip. `VendorPlanner.toc` lists every client it supports on one line:
+
+```
+## Interface: 120107, 120105, 16001
+```
+
+| Number | Client | CurseForge game version |
+|---|---|---|
+| `12xxxx` | Retail (Midnight) | WoW Retail |
+| `16xxx` | WoW Forever | WoW Forever |
+
+**When a client patches**, its interface number changes and players on that client see the addon as
+*out of date* until a release carries the new number. Get the current number in game:
+
+```
+/dump select(4, GetBuildInfo())
+```
+
+Add it to the line (keep the previous one while a patch rolls out, or for a live PTR), test on that client,
+and release a patch version. Remove numbers that are no longer live.
+
+Client-specific code lives only in `Compat.lua` (see CLAUDE.md > Multi-client design).
 
 **A broken version went out.** Don't delete or reuse the version: fix the problem and release the next
 patch version (e.g. `v1.2.1`). If needed, mark the bad file as archived on CurseForge.

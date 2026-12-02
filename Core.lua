@@ -55,17 +55,11 @@ local function ApplyDefaults(target, defaults)
     return target
 end
 
--- Bags that are sold from: backpack (0) + equipped bags (1..NUM_BAG_SLOTS).
-local CARRIED_BAGS = {}
-for bag = 0, (NUM_BAG_SLOTS or 4) do CARRIED_BAGS[#CARRIED_BAGS + 1] = bag end
+-- Bag layout differs per client (Forever / Retail): see Compat.lua.
+-- Carried bags are the only bags ever sold from; bank bags are only readable while the bank is open.
+local CARRIED_BAGS = ns.Compat.CARRIED_BAGS
+local BANK_BAGS = ns.Compat.BANK_BAGS
 ns.CARRIED_BAGS = CARRIED_BAGS
-
--- Bank bags (only readable while the bank is open).
-local BANK_BAGS = { (Enum and Enum.BagIndex and Enum.BagIndex.Bank) or BANK_CONTAINER or -1 }
-do
-    local first = (NUM_BAG_SLOTS or 4) + 1
-    for bag = first, first + (NUM_BANKBAGSLOTS or 6) - 1 do BANK_BAGS[#BANK_BAGS + 1] = bag end
-end
 ns.BANK_BAGS = BANK_BAGS
 
 -- One reusable location object: no table garbage per lookup.
@@ -335,6 +329,7 @@ function ns.RunCommand(msg)
         ns.Print("All marks cleared.")
     else
         ns.Print("Commands: /vplan [config] | window | changelog | list | sell | prune | clear")
+        ns.Print(("Running on WoW %s (interface %d)."):format(ns.Compat.flavor, ns.Compat.interface))
     end
 end
 
