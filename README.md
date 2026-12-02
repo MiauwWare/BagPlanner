@@ -52,7 +52,20 @@ In Baganator you can move or hide the coin icon under its icon-corner settings
 | Command | Effect |
 |---|---|
 | `/vplan` | Open settings |
-| `/vplan list` | List marked items |
+| `/vplan window` | Open the sell list window (or left-click the minimap button) |
+| `/vplan changelog` | Show what's new in this and earlier versions (or Shift-click the minimap button) |
+| `/vplan list` | List marked items in chat |
 | `/vplan sell` | Sell marked items now (at a vendor). Useful when auto-sell is off. |
 | `/vplan prune` | Remove marks for items you no longer have. Open your bank first, or use `/vplan prune force`. |
 | `/vplan clear` | Unmark everything |
+
+## Bugs, feedback and ideas
+
+Found a bug, have feedback, or want a new feature? Open an issue on GitHub:
+
+- [Report a bug](https://github.com/MiauwWare/VendorPlanner/issues/new?template=bug_report.yml)
+- [Request a feature](https://github.com/MiauwWare/VendorPlanner/issues/new?template=feature_request.yml)
+- [Give feedback](https://github.com/MiauwWare/VendorPlanner/issues/new?template=feedback.yml)
+
+Please check the [open issues](https://github.com/MiauwWare/VendorPlanner/issues) first. If your idea is
+already there, add a 👍 to it.
