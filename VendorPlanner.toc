@@ -13,5 +13,7 @@ Core.lua
 Visuals.lua
 Hover.lua
 Seller.lua
+SellList.lua
+Minimap.lua
 Settings.xml
 Settings.lua

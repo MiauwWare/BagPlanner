@@ -19,6 +19,9 @@ ns.DEFAULTS = {
     announce = true,    -- chat summary after selling
     showOverlay = true, -- coin icon on marked bag slots
     showHint = false,   -- "press <key> to mark" line on unmarked bag tooltips
+    showMinimap = true, -- minimap button (left-click: sell list, right-click: settings)
+    minimapAngle = 225, -- degrees around the minimap
+    listWindow = {},    -- sell list window: point, relPoint, x, y, height
 }
 
 ns.CHAR_DEFAULTS = {
@@ -88,10 +91,19 @@ end
 -- Change notification (visuals, Baganator)
 ---------------------------------------------------------------------------
 
+-- Coalesced: any number of mark changes in one frame (a keypress, a selling pass that unmarks
+-- many items) cause ONE refresh on the next frame, never one per change.
 local listeners = {}
+local changeQueued = false
+local function FlushMarksChanged()
+    changeQueued = false
+    for i = 1, #listeners do listeners[i]() end
+end
 function ns.OnMarksChanged(fn) listeners[#listeners + 1] = fn end
 function ns.FireMarksChanged()
-    for i = 1, #listeners do listeners[i]() end
+    if changeQueued then return end
+    changeQueued = true
+    C_Timer.After(0, FlushMarksChanged)
 end
 
 ---------------------------------------------------------------------------
@@ -299,6 +311,8 @@ function ns.RunCommand(msg)
         if ns.OpenSettings then ns.OpenSettings() end
     elseif cmd == "list" then
         VP:PrintList()
+    elseif cmd == "window" or cmd == "show" then
+        if ns.ToggleSellList then ns.ToggleSellList() end
     elseif cmd == "sell" then
         if ns.Seller and ns.Seller:IsMerchantOpen() then ns.Seller:Start(true)
         else ns.Print("Open a vendor first.") end
@@ -314,7 +328,7 @@ function ns.RunCommand(msg)
         VP:UnmarkAll()
         ns.Print("All marks cleared.")
     else
-        ns.Print("Commands: /vplan [config] | list | sell | prune | clear")
+        ns.Print("Commands: /vplan [config] | window | list | sell | prune | clear")
     end
 end
 

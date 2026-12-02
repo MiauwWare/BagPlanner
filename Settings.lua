@@ -197,6 +197,10 @@ local function BuildSettings()
         Proxy("showOverlay", Settings.VarType.Boolean, "Coin icon on marked items", ns.RefreshVisuals),
         "Shows a coin icon on marked bag slots (default bags). In Baganator, use its icon corner settings.")
 
+    Settings.CreateCheckbox(category,
+        Proxy("showMinimap", Settings.VarType.Boolean, "Show minimap button", ns.UpdateMinimapButton),
+        "Left-click the minimap button to open the sell list, right-click for these settings, drag to move it.")
+
     -- Selling ---------------------------------------------------------------
     layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Selling"))
 
@@ -207,6 +211,11 @@ local function BuildSettings()
     Settings.CreateCheckbox(category,
         Proxy("announce", Settings.VarType.Boolean, "Chat summary after selling"),
         "Print what was sold and for how much.")
+
+    layout:AddInitializer(CreateSettingsButtonInitializer("Sell list window", "Open sell list",
+        function() if ns.ToggleSellList then ns.ToggleSellList() end end,
+        "Open a window listing every marked item with its vendor value and the total. "
+        .. "Also: left-click the minimap button or type /vplan window.", true))
 
     layout:AddInitializer(CreateSettingsButtonInitializer("List marked items", "List in chat",
         function() VP:PrintList() end, "Print every marked item to chat.", true))

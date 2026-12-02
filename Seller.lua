@@ -9,10 +9,15 @@ local VP = ns.VP
 local Seller = {}
 ns.Seller = Seller
 
-local TICK = 0.25        -- seconds between passes
-local PER_TICK = 6       -- UseContainerItem calls per pass (avoids "item busy")
-local MAX_ATTEMPTS = 3   -- per item before giving up for this visit
-local MAX_TICKS = 80     -- hard stop (~20s)
+-- The server silently drops sell requests that arrive too fast: the item unlocks and simply stays
+-- in the bag. So the loop keeps passing over whatever is still marked, re-sending each leftover
+-- after a pause, until every marked item has left the bags or selling clearly stalls.
+local TICK = 0.2         -- seconds between passes
+local PER_TICK = 4       -- UseContainerItem calls per pass
+local RETRY_TICKS = 5    -- wait ~1s before re-sending an item that is still in the bags
+local MAX_ATTEMPTS = 10  -- per item per visit (the vendor really refuses it)
+local STALL_TICKS = 40   -- ~8s in which nothing left the bags -> stop
+local MAX_TICKS = 1500   -- absolute safety stop (~5 min)
 
 local floor = math.floor
 local merchantOpen = false
@@ -73,16 +78,26 @@ local function Step()
     local s = session
     if not s then return end
     if not merchantOpen then Finish() return end -- never UseContainerItem without a merchant
-    s.ticks = s.ticks + 1
+    local tick = s.ticks + 1
+    s.ticks = tick
 
     local index = VP:IndexMarkedInBags() -- one bag pass per tick
-    local busy, sent = 0, 0
+    -- Items marked during this visit join the running sale.
+    for guid in pairs(index) do
+        if not s.pending[guid] and not s.dropped[guid] then
+            local mark = ns.char.marks[guid]
+            s.pending[guid] = { itemID = mark.itemID, link = mark.link, count = mark.count, attempts = 0, nextTry = 0 }
+        end
+    end
+
+    local active, sent = 0, 0
     for guid, e in pairs(s.pending) do
         local pos = index[guid]
         if not pos then
             -- Gone from the bags during this visit: sold (by us, by hand, or another addon).
             s.pending[guid] = nil
             s.sold[#s.sold + 1] = e
+            s.lastProgress = tick
             VP:Unmark(guid)
         else
             local bag, slot = floor(pos / 1000), pos % 1000
@@ -93,23 +108,25 @@ local function Step()
             end
             if info and info.hasNoValue then
                 s.pending[guid] = nil
+                s.dropped[guid] = true
                 s.skipped[#s.skipped + 1] = e
             elseif info and info.isLocked then
-                busy = busy + 1 -- sale in flight (or item on cursor); wait
+                active = active + 1 -- sale in flight (or item on cursor); wait
             elseif e.attempts >= MAX_ATTEMPTS then
                 -- vendor refused it repeatedly; leave marked, stop trying this visit
-            elseif sent < PER_TICK then
-                C_Container.UseContainerItem(bag, slot)
-                e.attempts = e.attempts + 1
-                sent = sent + 1
-                busy = busy + 1
             else
-                busy = busy + 1
+                active = active + 1
+                if tick >= e.nextTry and sent < PER_TICK then
+                    C_Container.UseContainerItem(bag, slot)
+                    e.attempts = e.attempts + 1
+                    e.nextTry = tick + RETRY_TICKS
+                    sent = sent + 1
+                end
             end
         end
     end
 
-    if busy == 0 or s.ticks >= MAX_TICKS then Finish() end
+    if active == 0 or tick - s.lastProgress >= STALL_TICKS or tick >= MAX_TICKS then Finish() end
 end
 
 -- manual = started from /vplan sell (also works with auto-sell disabled)
@@ -118,18 +135,12 @@ function Seller:Start(manual)
         if manual and not VP:HasMarks() then ns.Print("No items are marked for sale.") end
         return
     end
-    local index = VP:IndexMarkedInBags()
-    local pending, n = {}, 0
-    for guid in pairs(index) do
-        local mark = ns.char.marks[guid]
-        pending[guid] = { itemID = mark.itemID, link = mark.link, count = mark.count, attempts = 0 }
-        n = n + 1
-    end
-    if n == 0 then
+    if not next(VP:IndexMarkedInBags()) then
         if manual then ns.Print("No marked items in your bags.") end
         return
     end
-    session = { pending = pending, sold = {}, skipped = {}, ticks = 0 }
+    -- Step() picks up every marked item in the bags (now and on each later pass).
+    session = { pending = {}, dropped = {}, sold = {}, skipped = {}, ticks = 0, lastProgress = 0 }
     session.ticker = C_Timer.NewTicker(TICK, Step)
     Step()
 end
