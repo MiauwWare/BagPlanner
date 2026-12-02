@@ -141,7 +141,10 @@ end
 function ns.RefreshVisuals()
     UpdateAllContainerFrames()
     if baganator and baganator.RequestItemButtonsRefresh then
-        baganator.RequestItemButtonsRefresh()
+        -- Widgets only. The default reason also includes "Searches", which makes Baganator's
+        -- category view re-categorize and re-layout every item: the hitch on each keypress.
+        local reasons = Baganator.Constants and Baganator.Constants.RefreshReason
+        baganator.RequestItemButtonsRefresh(reasons and reasons.ItemWidgets and { reasons.ItemWidgets } or nil)
     end
 end
 
