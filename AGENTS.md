@@ -44,7 +44,10 @@ before first release; no data migration was done).
 - **Selling safety** (`Seller.lua`):
   - `C_Container.UseContainerItem` is only called while `merchantOpen` (`MERCHANT_SHOW`/`MERCHANT_CLOSED`).
     Outside a merchant that call would *use/equip/consume* the item. **Never relax this guard.**
-  - Throttled: ticker 0.25s, ≤6 sells/tick, ≤3 attempts/item, hard stop ~20s. Ticker exists only during a sale.
+  - Throttled + retrying: ticker 0.2s, ≤4 sells/tick. The server silently drops sells sent too fast (item
+    unlocks and stays), so a leftover is re-sent after ~1s (≤10 attempts/item); the session runs until every
+    marked item has left the bags, or nothing sold for ~8s (hard stop ~5 min). Each pass also picks up items
+    marked during the visit. Ticker exists only during a sale.
   - A mark is removed when its GUID **disappears from carried bags during the session** (sold by us, by hand,
     or another vendor addon like NightVend). After `MERCHANT_CLOSED`, in-flight sales re-checked 1.5s later.
   - `hasNoValue` items cannot be marked and are skipped at sale time.
@@ -66,7 +69,12 @@ before first release; no data migration was done).
 
 ## Performance rules
 
-- Zero work while idle: no OnUpdate, no BAG_UPDATE listeners, no tickers outside a sale.
+- Zero work while idle: no OnUpdate, no BAG_UPDATE listeners, no tickers outside a sale. (Exceptions that
+  only run while the user interacts: minimap button OnUpdate while dragging; the sell list window listens to
+  `BAG_UPDATE_DELAYED`/`GET_ITEM_INFO_RECEIVED` only while shown.)
+- `ns.FireMarksChanged` is coalesced to one call on the next frame (keypress / selling many items = one refresh).
+- Baganator refreshes are requested with `{ RefreshReason.ItemWidgets }` only. The default reasons include
+  `Searches`, which re-categorizes + re-layouts the whole category view (a visible hitch on every keypress).
 - `markCount` is cached; every hot path (`IsSlotMarked`, overlays, Baganator widget, `MERCHANT_SHOW`)
   returns immediately when nothing is marked.
 - GUID lookups reuse one `ItemLocation` object (`scratchLoc`) and check `GetContainerItemID` first
@@ -74,17 +82,20 @@ before first release; no data migration was done).
 - Bag overlays piggy-back on Blizzard's own container refresh hooks; no own bag scans.
 - Seller builds one `guid → bag*1000+slot` index per tick (`VP:IndexMarkedInBags`) instead of a scan per item.
 - Settings rows are built lazily by Blizzard; nothing UI-related is created at load except the hidden
-  bind button and the event frame.
+  bind button and the event frame. The minimap button is created at `PLAYER_LOGIN` (if enabled); the sell
+  list window on first open.
 
 ## Files
 
 | File | Responsibility |
 |---|---|
-| `VendorPlanner.toc` | Metadata, SavedVariables, load order (Core → Visuals → Hover → Seller → Settings.xml → Settings.lua). |
+| `VendorPlanner.toc` | Metadata, SavedVariables, load order (Core → Visuals → Hover → Seller → SellList → Minimap → Settings.xml → Settings.lua). |
 | `Core.lua` | DB init/defaults, GUID helpers, mark API (`VP:Mark/Unmark/Toggle/IsMarked/IsSlotMarked/FindInBags/IndexMarkedInBags/Prune/PrintList`), event bus (`ns.RegisterEvent`), `ns.OnMarksChanged`, slash commands (`ns.RunCommand`). |
 | `Visuals.lua` | Tooltip lines (`ns.DecorateTooltip`), coin overlay on Blizzard bag buttons, Baganator corner widget `vendorplanner_marked`. |
 | `Hover.lua` | Hover state, scoped override binding (`ns.SyncBinding`), `ns.ToggleHovered`. |
 | `Seller.lua` | Merchant session / selling loop. |
+| `SellList.lua` | Sell list window (`ns.ToggleSellList`, `ns.GetSellSummary`): rows `Nx [icon][link] value` + total, title "VendorPlanner - Sell List (N)", vertical resize, position saved in `db.listWindow`. |
+| `Minimap.lua` | Minimap button (`ns.UpdateMinimapButton`): left = sell list, right = settings, drag = `db.minimapAngle`. |
 | `Settings.xml` / `Settings.lua` | Row templates + mixins, settings category, `ns.OpenSettings`. |
 | `.pkgmeta`, `.github/workflows/release.yml`, `CHANGELOG.md` | CurseForge packaging/release. |
 | `tools/make_logo.py` | Dependency-free logo generator (SDF shapes, writes PNG/TGA by hand). Edit the design there and rerun `python tools/make_logo.py`; never hand-edit the outputs. |
@@ -99,14 +110,15 @@ Shared state lives on the addon namespace `ns`; `_G.VendorPlanner` exposes the `
 
 ## Saved data
 
-- `VendorPlannerDB` (account): `keybind` (string, `""` = disabled), `autoSell`, `announce`, `showOverlay`, `showHint`.
+- `VendorPlannerDB` (account): `keybind` (string, `""` = disabled), `autoSell`, `announce`, `showOverlay`, `showHint`, `showMinimap`;
+  UI state (no settings row): `minimapAngle`, `listWindow`.
 - `VendorPlannerCharDB` (per character): `marks[guid] = { itemID, link, count, markedAt }`.
   `link`/`count` are display-only (refreshed when listing/selling); the GUID key is the source of truth.
 - New settings: add to `ns.DEFAULTS` (Core.lua) and a `Proxy(...)` row in Settings.lua.
 
 ## Slash commands
 
-`/vplan` or `/vendorplanner` → settings · `list` · `sell` (at vendor) · `prune` (needs bank open, or `prune force`) · `clear`.
+`/vplan` or `/vendorplanner` → settings · `window` (sell list) · `list` · `sell` (at vendor) · `prune` (needs bank open, or `prune force`) · `clear`.
 
 ## Releasing (CurseForge)
 
