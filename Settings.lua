@@ -224,6 +224,19 @@ local function BuildSettings()
         function() StaticPopup_Show("VENDORPLANNER_CLEAR_ALL") end,
         "Remove every mark on this character. Nothing is sold.", true))
 
+    -- Updates --------------------------------------------------------------
+    layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Updates"))
+
+    Settings.CreateCheckbox(category,
+        Proxy("showWhatsNew", Settings.VarType.Boolean, "Show what's new after an update"),
+        "Open the What's new window once after VendorPlanner is updated. Off by default: you then get a "
+        .. "single chat line after an update, and /vplan changelog opens the window.")
+
+    layout:AddInitializer(CreateSettingsButtonInitializer("What's new / changelog", "Open changelog",
+        function() if ns.ShowChangelog then ns.ShowChangelog() end end,
+        "Show the changes of the latest version and of every earlier version. Also: /vplan changelog, "
+        .. "or Shift-click the minimap button.", true))
+
     -- Credit ------------------------------------------------------------------
     layout:AddInitializer(Settings.CreateElementInitializer("VendorPlannerTextRowTemplate",
         { text = "|cffff80c0<3|r " .. ns.CREDIT }))

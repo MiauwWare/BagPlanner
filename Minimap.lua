@@ -1,5 +1,5 @@
 -- VendorPlanner: Minimap button
--- Left-click: sell list window. Right-click: settings. Drag: move around the minimap.
+-- Left-click: sell list window. Right-click: settings. Shift-click: what's new. Drag: move around the minimap.
 -- No libraries; same look and placement maths as the common minimap button library.
 -- OnUpdate exists only while dragging.
 
@@ -74,6 +74,7 @@ local function OnEnter(self)
     GameTooltip:AddLine(" ")
     GameTooltip:AddLine("|cffffd200Left-click|r  sell list", 1, 1, 1)
     GameTooltip:AddLine("|cffffd200Right-click|r  settings", 1, 1, 1)
+    GameTooltip:AddLine("|cffffd200Shift-click|r  what's new", 1, 1, 1)
     GameTooltip:AddLine("|cffffd200Drag|r  move button", 1, 1, 1)
     GameTooltip:Show()
 end
@@ -108,6 +109,8 @@ local function Create()
         GameTooltip:Hide()
         if mouseButton == "RightButton" then
             if ns.OpenSettings then ns.OpenSettings() end
+        elseif IsShiftKeyDown() then
+            if ns.ToggleChangelog then ns.ToggleChangelog() end
         elseif ns.ToggleSellList then
             ns.ToggleSellList()
         end

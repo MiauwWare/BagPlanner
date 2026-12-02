@@ -28,4 +28,9 @@ jobs:
         with:
           fetch-depth: 0 # packager needs history/tags for versioning and changelog
 
+      # CHANGELOG.md is the single source of the in-game What's new window. Fail the release if the
+      # generated ChangelogData.lua is stale or the newest heading is not this tag.
+      - name: Check in-game changelog
+        run: python3 tools/make_changelog.py --check
+
       - uses: BigWigsMods/packager@v2
