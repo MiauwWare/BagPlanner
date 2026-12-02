@@ -83,30 +83,24 @@ local function UpdateContainerFrame(frame)
     end
 end
 
-local NUM_FRAMES = NUM_CONTAINER_FRAMES or 13
-
 local function UpdateAllContainerFrames()
     if not (ns.db and ns.db.showOverlay and VP:HasMarks()) then
         if next(shown) then HideAll() end
         return
     end
-    for i = 1, NUM_FRAMES do
-        UpdateContainerFrame(_G["ContainerFrame" .. i])
-    end
+    ns.Compat.ForEachBagFrame(UpdateContainerFrame)
 end
 
 -- Blizzard already re-renders open bags on every bag change; piggy-back on that
--- instead of listening to BAG_UPDATE ourselves.
+-- instead of listening to BAG_UPDATE ourselves. Which frames exist differs per client
+-- (separate bag windows, retail's combined bags): Compat.ForEachBagFrame.
 local function HookContainerFrames()
-    for i = 1, NUM_FRAMES do
-        local frame = _G["ContainerFrame" .. i]
-        if frame then
-            frame:HookScript("OnShow", UpdateContainerFrame)
-            if type(frame.UpdateItems) == "function" then
-                hooksecurefunc(frame, "UpdateItems", UpdateContainerFrame)
-            end
+    ns.Compat.ForEachBagFrame(function(frame)
+        frame:HookScript("OnShow", UpdateContainerFrame)
+        if type(frame.UpdateItems) == "function" then
+            hooksecurefunc(frame, "UpdateItems", UpdateContainerFrame)
         end
-    end
+    end)
     if type(ContainerFrame_Update) == "function" then
         hooksecurefunc("ContainerFrame_Update", UpdateContainerFrame)
     end

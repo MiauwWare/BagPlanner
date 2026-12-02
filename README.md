@@ -3,6 +3,8 @@
 Plan your vendor trip ahead of time. Hover an item in your bags, press a key, and that exact item
 is sold automatically the next time you open a vendor.
 
+Works on **WoW Forever** and **Retail** (same download).
+
 *Made with love by Miauwware.*
 
 ## Usage
@@ -26,6 +28,9 @@ is sold automatically the next time you open a vendor.
   copy will not sell it again.
 - Items in your bank stay marked and are sold once they are back in your bags at a vendor.
 - Items with no vendor value can't be marked.
+- Items the vendor would ask you to confirm (still refundable, or still tradeable with your group) are
+  not sold automatically. They stay marked and are sold once the timer runs out, or you can sell them by hand.
+- On Retail, items in your reagent bag are sold too, and marks on items in your warband bank are kept.
 - The key only does something while you hover a bag item, and not in combat. The rest of the time it
   keeps whatever it normally does.
 - It is lightweight: nothing runs in the background, and when nothing is marked it does no bag work at all.

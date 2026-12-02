@@ -1,9 +1,24 @@
 # VendorPlanner — project spec for AI assistants
 
-World of Warcraft: **Forever** addon (`## Interface: 16001`). Forever is Classic-era game rules on the
-**modern** client, so modern APIs exist (`C_Container`, `C_Item.GetItemGUID`, `TooltipDataProcessor`,
-the retail `Settings` API) while game data is Classic (backpack + 4 bags, no reagent bag).
+World of Warcraft addon for **Forever** and **Retail**, one TOC and one zip
+(`## Interface: 120107, 120105, 16001`). Forever is Classic-era game rules on the **modern** client, so
+both clients share the modern APIs (`C_Container`, `C_Item.GetItemGUID`, `TooltipDataProcessor`, the
+`Settings` API) and the modern bag layout (reagent bag index, character bank tabs). Forever's game data
+is Classic (no real reagent bag, no warband bank).
 No external libraries; plain Lua/XML + Blizzard API. Optional integration: **Baganator**.
+
+## Multi-client design (read before adding client-specific code)
+
+- **`Compat.lua` is the only file that knows which client it runs on.** It loads first and exposes
+  `ns.Compat`: `flavor`/`isRetail`/`isForever`/`interface`, `CARRIED_BAGS`, `BANK_BAGS`,
+  `ForEachBagFrame(fn)`, `GetSellBlockReason(bag, slot)`. Other files ask it; they never test
+  `WOW_PROJECT_ID`, the build number or bag IDs themselves. A new client difference = a new Compat field/function.
+- Detect by **capability** (API / `Enum.BagIndex` value exists), not by version. Unknown cases must be
+  harmless: a bag ID the client lacks reports 0 slots. The bag/bank layout mirrors Syndicator's
+  `Core/Constants.lua` (known to work on both clients); check it when a client changes its bags.
+- `CARRIED_BAGS` (sold from) must never contain bank or keyring IDs.
+- Adding a client: its interface number on the TOC line, Compat branch if its layout differs,
+  the CI check in `release.yml`, and RELEASING.md > Supported clients.
 
 Author / credit: **Miauwware** — "Made with love by Miauwware" must stay in the TOC (`## Author`,
 `## Notes`), the settings page (last row) and the changelog. Formerly named "JunkPlanner" (renamed
@@ -51,7 +66,9 @@ before first release; no data migration was done).
   - A mark is removed when its GUID **disappears from carried bags during the session** (sold by us, by hand,
     or another vendor addon like NightVend). After `MERCHANT_CLOSED`, in-flight sales re-checked 1.5s later.
   - `hasNoValue` items cannot be marked and are skipped at sale time.
-  - Only carried bags (0..NUM_BAG_SLOTS) are sold from. Banked marked items stay marked.
+  - Items whose sale opens a confirmation popup (`Compat.GetSellBlockReason`: refundable purchase,
+    loot trade timer) are skipped once per visit, stay marked, and get a chat note. Never sell through a popup.
+  - Only carried bags (`Compat.CARRIED_BAGS`: backpack, 4 bags, reagent bag) are sold from. Banked marked items stay marked.
 
 ## Settings panel (`Settings.lua` + `Settings.xml`) — read before touching
 
@@ -79,7 +96,8 @@ before first release; no data migration was done).
   returns immediately when nothing is marked.
 - GUID lookups reuse one `ItemLocation` object (`scratchLoc`) and check `GetContainerItemID` first
   (empty slots skip the GUID call).
-- Bag overlays piggy-back on Blizzard's own container refresh hooks; no own bag scans.
+- Bag overlays piggy-back on Blizzard's own container refresh hooks (`Compat.ForEachBagFrame`: bag
+  windows + retail's `ContainerFrameCombinedBags`); no own bag scans.
 - Seller builds one `guid → bag*1000+slot` index per tick (`VP:IndexMarkedInBags`) instead of a scan per item.
 - Settings rows are built lazily by Blizzard; nothing UI-related is created at load except the hidden
   bind button and the event frame. The minimap button is created at `PLAYER_LOGIN` (if enabled); the sell
@@ -89,7 +107,8 @@ before first release; no data migration was done).
 
 | File | Responsibility |
 |---|---|
-| `VendorPlanner.toc` | Metadata, SavedVariables, load order (Core → Visuals → Hover → Seller → SellList → Minimap → ChangelogData → Changelog → Settings.xml → Settings.lua). |
+| `VendorPlanner.toc` | Metadata, SavedVariables, supported clients (`## Interface`), load order (Compat → Core → Visuals → Hover → Seller → SellList → Minimap → ChangelogData → Changelog → Settings.xml → Settings.lua). |
+| `Compat.lua` | Per-client differences (see Multi-client design). Loaded first; no events, no frames. |
 | `Core.lua` | DB init/defaults, GUID helpers, mark API (`VP:Mark/Unmark/Toggle/IsMarked/IsSlotMarked/FindInBags/IndexMarkedInBags/Prune/PrintList`), event bus (`ns.RegisterEvent`), `ns.OnMarksChanged`, slash commands (`ns.RunCommand`). |
 | `Visuals.lua` | Tooltip lines (`ns.DecorateTooltip`), coin overlay on Blizzard bag buttons, Baganator corner widget `vendorplanner_marked`. |
 | `Hover.lua` | Hover state, scoped override binding (`ns.SyncBinding`), `ns.ToggleHovered`. |
@@ -129,8 +148,9 @@ tagging, checks, troubleshooting. Pushing a release tag publishes to all players
 release without the user's explicit go-ahead for that version.
 
 In short: tag `vX.Y.Z` → GitHub Action (`.github/workflows/release.yml`) runs
-`tools/make_changelog.py --check`, then BigWigsMods/packager uploads to CurseForge (project `1844528`, game
-type `forever` from `## Interface: 16001`) and creates a GitHub release. `## Version: @project-version@` is
+`tools/make_changelog.py --check` and checks the TOC still lists a Forever and a Retail interface, then
+BigWigsMods/packager uploads ONE file to CurseForge (project `1844528`) tagged with every client on the
+`## Interface` line (16xxx → Forever, 12xxxx → Retail) and creates a GitHub release. `## Version: @project-version@` is
 filled in from the tag. `.pkgmeta` lists the developer-only files that are not shipped.
 
 ### Changelog (single source: `CHANGELOG.md`)
@@ -149,7 +169,7 @@ renders the selected version from pooled font strings.
   Settings globals (`CreateSettingsButtonInitializer`, `DefaultTooltipMixin`, …) are expected.
 - No taint: never touch secure frames or call protected functions; only insecure frames/hooks.
 - Chat output via `ns.Print`. Only edit inside `VendorPlanner/` (the AddOns folder holds third-party addons).
-- Testing is manual in-game (`/reload`): mark/unmark via key, `/vplan list`, split a stack and mark one half,
+- Testing is manual in-game (`/reload`), on **both** clients before a release (RELEASING.md step 3): mark/unmark via key, `/vplan list`, split a stack and mark one half,
   mark one of two identical items, `/reload` then vendor, buy back a sold item (must not be re-sold), enter
   combat while hovering (binding must release), open settings and type normally (no key swallowing), search
   "sell"/"keybind" in Options.

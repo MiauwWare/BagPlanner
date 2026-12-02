@@ -6,6 +6,15 @@ local _, ns = ...
 -- Newest first. Blocks: { "h", title } | { "li", level, text } | { "p", text }.
 function ns.GetChangelogData()
 	return {
+		{ version = "Unreleased", date = nil, blocks = {
+			{ "h", "New" },
+			{ "li", 1, "|cffffd100Retail support.|r VendorPlanner now works on Retail as well as WoW Forever, from the same download." },
+			{ "li", 2, "Marked items in your reagent bag are sold too." },
+			{ "li", 2, "The coin icon also shows in Retail's combined bags view." },
+			{ "h", "Fixed" },
+			{ "li", 1, "|cff8fd3ff/vplan prune|r at the bank no longer removes marks from items stored in your bank tabs." },
+			{ "li", 1, "Items the vendor would ask you to confirm (still refundable or still tradeable) are no longer sent to the vendor over and over. They stay marked and you get a chat note." },
+		} },
 		{ version = "v1.1.0", date = "2026-12-02", blocks = {
 			{ "h", "New" },
 			{ "li", 1, "|cffffd100Minimap button|r: left-click opens the sell list, right-click opens the settings, Shift-click shows what's new, drag to move it. Can be hidden in the settings." },
