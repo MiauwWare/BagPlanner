@@ -15,5 +15,7 @@ Hover.lua
 Seller.lua
 SellList.lua
 Minimap.lua
+ChangelogData.lua
+Changelog.lua
 Settings.xml
 Settings.lua
