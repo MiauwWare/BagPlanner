@@ -1,5 +1,11 @@
 # VendorPlanner
 
+## Unreleased
+
+### Improved
+
+- The sell list and What's new windows have a fresh, modern look.
+
 ## v1.2.0 (2026-12-02)
 
 ### New

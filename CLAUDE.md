@@ -108,7 +108,7 @@ before first release; no data migration was done).
 | File | Responsibility |
 |---|---|
 | `VendorPlanner.toc` | Metadata, SavedVariables, supported clients (`## Interface`), load order (Compat → Core → Visuals → Hover → Seller → SellList → Minimap → ChangelogData → Changelog → Settings.xml → Settings.lua). |
-| `Compat.lua` | Per-client differences (see Multi-client design). Loaded first; no events, no frames. |
+| `Compat.lua` | Per-client differences (see Multi-client design), incl. `CreatePanelFrame` (modern `DefaultPanelFlatTemplate` window or classic fallback, used by the sell list and What's new windows). Loaded first; no events, no frames at load. |
 | `Core.lua` | DB init/defaults, GUID helpers, mark API (`VP:Mark/Unmark/Toggle/IsMarked/IsSlotMarked/FindInBags/IndexMarkedInBags/Prune/PrintList`), event bus (`ns.RegisterEvent`), `ns.OnMarksChanged`, slash commands (`ns.RunCommand`). |
 | `Visuals.lua` | Tooltip lines (`ns.DecorateTooltip`), coin overlay on Blizzard bag buttons, Baganator corner widget `vendorplanner_marked`. |
 | `Hover.lua` | Hover state, scoped override binding (`ns.SyncBinding`), `ns.ToggleHovered`. |
