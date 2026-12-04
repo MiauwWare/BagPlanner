@@ -122,3 +122,30 @@ function Compat.GetSellBlockReason(bag, slot)
     if HasTradeTimer(bag, slot) then return "tradeable" end
     return nil
 end
+
+---------------------------------------------------------------------------
+-- Frames
+---------------------------------------------------------------------------
+
+-- A window frame: Blizzard's modern flat panel (thin border, flat background, modern close button)
+-- where the client has it, else the classic gold-framed one. Sets f.TitleText (the title font string)
+-- and f.insetTop / f.insetSide / f.insetBottom: the content area's margins inside the border.
+function Compat.CreatePanelFrame(name, title)
+    local modern = not (C_XMLUtil and C_XMLUtil.GetTemplateInfo)
+        or C_XMLUtil.GetTemplateInfo("DefaultPanelFlatTemplate") ~= nil
+    local f = CreateFrame("Frame", name, UIParent, modern and "DefaultPanelFlatTemplate" or "BasicFrameTemplateWithInset")
+    f.TitleText = (f.TitleContainer and f.TitleContainer.TitleText) or f.TitleText
+    if not f.TitleText then
+        f.TitleText = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        f.TitleText:SetPoint("TOP", 0, -5)
+    end
+    f.TitleText:SetText(title or "")
+    if modern then
+        local close = CreateFrame("Button", nil, f, "UIPanelCloseButtonDefaultAnchors")
+        close:SetScript("OnClick", function() f:Hide() end)
+        f.insetTop, f.insetSide, f.insetBottom = 22, 4, 3
+    else
+        f.insetTop, f.insetSide, f.insetBottom = 24, 6, 5
+    end
+    return f, modern
+end
