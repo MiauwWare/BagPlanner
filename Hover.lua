@@ -1,7 +1,7 @@
--- VendorPlanner: Hover + keybind
--- Tracks which bag item (by GUID) the GameTooltip is showing, and binds the
--- configured key ONLY while such a tooltip is visible (override binding, out of
--- combat). Outside of that the key keeps its normal function.
+-- BagPlanner: Hover + keybinds
+-- Tracks which bag item (by GUID) the GameTooltip is showing, and binds the configured keys
+-- (mark for sale; mark for disenchant, when disenchant planning is on) ONLY while such a tooltip
+-- is visible (override bindings, out of combat). Outside of that the keys keep their normal function.
 
 local _, ns = ...
 local VP = ns.VP
@@ -12,27 +12,34 @@ local GetItemLocation = C_Item.GetItemLocation
 
 local hoverGUID = nil
 
--- Insecure button the override binding clicks. Not a secure action.
-local markButton = CreateFrame("Button", "VendorPlannerMarkButton", UIParent)
+-- Insecure buttons the override bindings click. Not secure actions. Each owns its own binding.
+local markButton = CreateFrame("Button", "BagPlannerMarkButton", UIParent)
 markButton:Hide()
+local deMarkButton = CreateFrame("Button", "BagPlannerDisenchantMarkButton", UIParent)
+deMarkButton:Hide()
 
-local boundKey = nil -- key currently held as an override binding
+local boundKey, boundDEKey = nil, nil -- keys currently held as override bindings
 
--- Bring the override binding in line with the hover state.
+-- Points button's override binding at want (nil = none). Returns the key now bound.
+local function SyncOne(button, current, want)
+    if want == current then return current end
+    ClearOverrideBindings(button)
+    if want then SetOverrideBindingClick(button, true, want, button:GetName(), "LeftButton") end
+    return want
+end
+
+-- Bring the override bindings in line with the hover state.
 function ns.SyncBinding()
     if InCombatLockdown() then return end -- bindings are protected in combat
-    local want = nil
+    local want, wantDE = nil, nil
     if hoverGUID and ns.db then
         local key = ns.db.keybind
         if key and key ~= "" then want = key end
+        local deKey = ns.db.deKeybind
+        if deKey and deKey ~= "" and deKey ~= want and ns.IsDisenchantEnabled() then wantDE = deKey end
     end
-    if want == boundKey then return end
-    ClearOverrideBindings(markButton)
-    boundKey = nil
-    if want then
-        SetOverrideBindingClick(markButton, true, want, "VendorPlannerMarkButton", "LeftButton")
-        boundKey = want
-    end
+    boundKey = SyncOne(markButton, boundKey, want)
+    boundDEKey = SyncOne(deMarkButton, boundDEKey, wantDE)
 end
 
 -- Deferred one frame so the clear -> refill on every tooltip refresh does not churn bindings.
@@ -63,13 +70,14 @@ ns.LocateBagItem = LocateBagItem
 -- Called for every item the real GameTooltip displays (initial + refreshes).
 -- Scanning tooltips (Baganator/Syndicator etc.) are ignored on purpose.
 local function OnGameTooltipItem(guid)
-    if guid and LocateBagItem(guid) then
-        if hoverGUID ~= guid then
-            hoverGUID = guid
-            QueueSync()
-        end
-        ns.DecorateTooltip(GameTooltip, guid)
+    if not guid then return end
+    local bag, slot = LocateBagItem(guid)
+    if not bag then return end
+    if hoverGUID ~= guid then
+        hoverGUID = guid
+        QueueSync()
     end
+    ns.DecorateTooltip(GameTooltip, guid, bag, slot)
 end
 
 local function ClearHover()
@@ -94,17 +102,17 @@ end
 GameTooltip:HookScript("OnTooltipCleared", ClearHover)
 GameTooltip:HookScript("OnHide", ClearHover)
 
-function ns.ToggleHovered()
+local function ToggleHoveredIn(set)
     local guid = hoverGUID
     if not (guid and GameTooltip:IsShown()) then return end
     local bag, slot = LocateBagItem(guid)
     if not bag or ns.GetGUID(bag, slot) ~= guid then return end
-    local state, reason = VP:Toggle(bag, slot)
+    local state, reason = set:Toggle(bag, slot)
     if state == nil then
         ns.Print(reason)
         return
     end
-    -- Rebuild the tooltip so the "Marked for sale" line appears/disappears.
+    -- Rebuild the tooltip so the "Marked for ..." line appears/disappears.
     if GameTooltip.RefreshData then
         GameTooltip:RefreshData()
     else
@@ -112,11 +120,18 @@ function ns.ToggleHovered()
     end
 end
 
+function ns.ToggleHovered() ToggleHoveredIn(ns.SellMarks) end
+function ns.ToggleHoveredDisenchant()
+    if ns.IsDisenchantEnabled() then ToggleHoveredIn(ns.DisenchantMarks) end
+end
+
 markButton:SetScript("OnClick", ns.ToggleHovered)
+deMarkButton:SetScript("OnClick", ns.ToggleHoveredDisenchant)
 
 ns.RegisterEvent("PLAYER_REGEN_DISABLED", function()
-    -- Fires just before lockdown: drop the override so it can't get stuck.
+    -- Fires just before lockdown: drop the overrides so they can't get stuck.
     ClearOverrideBindings(markButton)
-    boundKey = nil
+    ClearOverrideBindings(deMarkButton)
+    boundKey, boundDEKey = nil, nil
 end)
 ns.RegisterEvent("PLAYER_REGEN_ENABLED", ns.SyncBinding)

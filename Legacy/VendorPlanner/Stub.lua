@@ -1,0 +1,9 @@
+-- VendorPlanner (now BagPlanner): saved-data stub. Intentionally no code.
+--
+-- WoW keeps saved variables per addon folder. This folder keeps the old name so the game still loads
+-- VendorPlannerDB / VendorPlannerCharDB from the VendorPlanner files; BagPlanner (which loads after
+-- this, via ## OptionalDeps) takes them over once and empties them. Shipping a folder with the old name
+-- also replaces the old addon's TOC on update, so the old code can't run next to BagPlanner.
+--
+-- Its ## Interface line must stay identical to BagPlanner.toc: an out-of-date stub isn't loaded, and
+-- the import silently stops working (the release workflow checks this). See CLAUDE.md > Renamed.

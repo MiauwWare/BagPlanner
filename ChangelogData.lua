@@ -7,8 +7,17 @@ local _, ns = ...
 function ns.GetChangelogData()
 	return {
 		{ version = "Unreleased", date = nil, blocks = {
+			{ "p", "|cffffd100VendorPlanner is now BagPlanner|r, since it plans more than vendor trips. Your marks and settings come along by themselves, and |cff8fd3ff/vplan|r still works next to the new |cff8fd3ff/bplan|r. A small VendorPlanner (now BagPlanner) entry stays in your AddOns list to keep the old data loadable: leave it enabled." },
+			{ "h", "New" },
+			{ "li", 1, "|cffffd100Disenchant planning|r for enchanters. On by default for characters that know Enchanting; turn it on or off per character in the settings." },
+			{ "li", 2, "Hover an item in your bags and press the disenchant key (default |cff8fd3ffX|r) to mark it for disenchanting. It gets the Disenchant icon in your bags and in Baganator. Marking an item for disenchanting removes its mark for sale, and the other way around." },
+			{ "li", 2, "|cffffd100Vendor or disenchant?|r Disenchantable items in your bags get a tooltip line saying which earns more. Disenchant values come from Auctionator's latest auction house scan." },
+			{ "li", 2, "|cffffd100Disenchant list|r (Ctrl-click the minimap button, or |cff8fd3ff/bplan disenchant|r): every marked item with its estimated disenchant value. Its button disenchants them one per click and shows which item is next." },
+			{ "li", 2, "Items that turn out not to be disenchantable (or need a higher Enchanting skill) are skipped with a chat note and stay marked." },
+			{ "li", 2, "The disenchant list closes when combat starts and comes back afterwards." },
 			{ "h", "Improved" },
 			{ "li", 1, "The sell list and What's new windows have a fresh, modern look." },
+			{ "li", 1, "|cff8fd3ff/bplan list|r, |cff8fd3ff/bplan prune|r and |cff8fd3ff/bplan clear|r now include disenchant marks." },
 		} },
 		{ version = "v1.2.0", date = "2026-12-02", blocks = {
 			{ "h", "New" },

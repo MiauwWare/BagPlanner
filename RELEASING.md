@@ -1,4 +1,4 @@
-# Releasing VendorPlanner
+# Releasing BagPlanner
 
 How to publish a new version to CurseForge (and GitHub Releases). Written for both humans and AI
 assistants: follow the steps in order.
@@ -9,8 +9,8 @@ Publishing is automatic once a version tag is pushed: the GitHub Action in
 CurseForge for **WoW Forever and Retail** (one file, tagged with every client on the TOC's
 `## Interface:` line) and creates a GitHub release.
 
-- Repository: https://github.com/MiauwWare/VendorPlanner
-- CurseForge project id: `1844528` (in `VendorPlanner.toc` as `## X-Curse-Project-ID`)
+- Repository: https://github.com/MiauwWare/BagPlanner
+- CurseForge project id: `1844528` (in `BagPlanner.toc` as `## X-Curse-Project-ID`)
 
 > **AI assistants:** pushing a tag publishes to every player. Never create or push a release tag, and never
 > push to `main`, without the user's explicit go-ahead for that specific version. Prepare everything (steps
@@ -62,8 +62,8 @@ git merge <feature-branch>
 
 ## 3. Test in game
 
-Test on **both** clients: `_forever_/Interface/AddOns/VendorPlanner` and `_retail_/Interface/AddOns/VendorPlanner`
-(copy the folder, or link it: `mklink /J` from an admin prompt). `/vplan help` prints which client the
+Test on **both** clients: `_forever_/Interface/AddOns/BagPlanner` and `_retail_/Interface/AddOns/BagPlanner`
+(copy the folder, or link it: `mklink /J` from an admin prompt). `/bplan help` prints which client the
 addon thinks it is on. `/reload`, and check at least:
 
 - [ ] No Lua errors on login or `/reload` (turn on `/console scriptErrors 1`).
@@ -73,13 +73,13 @@ addon thinks it is on. `/reload`, and check at least:
 - [ ] `/reload` keeps the marks.
 - [ ] Minimap button: left-click sell list, right-click settings, Shift-click what's new, drag works.
 - [ ] Sell list: rows, icons, total, resize, right-click to unmark.
-- [ ] `/vplan changelog` shows the new notes correctly.
-- [ ] Esc > Options > AddOns > VendorPlanner opens; searching "sell" / "keybind" finds the settings;
+- [ ] `/bplan changelog` shows the new notes correctly.
+- [ ] Esc > Options > AddOns > BagPlanner opens; searching "sell" / "keybind" finds the settings;
       typing in the search box works (no key swallowing).
 - [ ] Enter combat while hovering a bag item: the key keeps its normal function.
 - [ ] Anything specific to the changes in this release.
 - [ ] Retail only: an item in the reagent bag is marked and sold; the coin icon shows in the combined
-      bags view; `/vplan prune` at the bank keeps marks on items in the bank and warband bank.
+      bags view; `/bplan prune` at the bank keeps marks on items in the bank and warband bank.
 
 ## 4. Update the changelog
 
@@ -105,7 +105,7 @@ in-game What's new window (through the generated `ChangelogData.lua`).
 
    `--check` exits with an error if `ChangelogData.lua` is out of date. Never edit `ChangelogData.lua`
    by hand.
-4. Optional: `/reload` in game and look at `/vplan changelog`.
+4. Optional: `/reload` in game and look at `/bplan changelog`.
 5. Commit both files:
 
    ```sh
@@ -160,8 +160,12 @@ git push origin v1.2.0
 https://legacy.curseforge.com/account/api-tokens and update the repository secret `CF_API_KEY`
 (GitHub → Settings → Secrets and variables → Actions). Then re-run the failed job in GitHub Actions.
 
-**"Check supported clients in TOC" failed.** The `## Interface:` line in `VendorPlanner.toc` lost its
+**"Check supported clients in TOC" failed.** The `## Interface:` line in `BagPlanner.toc` lost its
 Forever (16xxx) or Retail (12xxxx) number. Put it back (see Supported clients).
+
+**"Check legacy stub TOC" failed.** `Legacy/VendorPlanner/VendorPlanner.toc` must have exactly the same
+`## Interface:` line as `BagPlanner.toc`. Copy it over. (An out-of-date stub isn't loaded by the game, and
+players' VendorPlanner marks and settings stop being imported.)
 
 **File shows the wrong game version on CurseForge**, or the packager log says
 `No CurseForge game version match for "…"`: the interface number on the TOC line is not one CurseForge
@@ -172,7 +176,7 @@ correct the number.
 
 ## Supported clients
 
-One TOC, one zip. `VendorPlanner.toc` lists every client it supports on one line:
+One TOC, one zip. `BagPlanner.toc` lists every client it supports on one line:
 
 ```
 ## Interface: 120107, 120105, 16001
@@ -191,7 +195,8 @@ One TOC, one zip. `VendorPlanner.toc` lists every client it supports on one line
 ```
 
 Add it to the line (keep the previous one while a patch rolls out, or for a live PTR), test on that client,
-and release a patch version. Remove numbers that are no longer live.
+and release a patch version. Remove numbers that are no longer live. **Change both TOCs**: `BagPlanner.toc`
+and `Legacy/VendorPlanner/VendorPlanner.toc` (the stub for the old name; CI checks they match).
 
 Client-specific code lives only in `Compat.lua` (see CLAUDE.md > Multi-client design).
 
@@ -200,11 +205,28 @@ patch version (e.g. `v1.2.1`). If needed, mark the bad file as archived on Curse
 
 ---
 
+## Renaming VendorPlanner to BagPlanner (one time, by hand)
+
+The code side (stub, import, packaging) is in the repository: see CLAUDE.md > Renamed. Outside it:
+
+1. **CurseForge** (project `1844528`, keep it; do not create a new project): project settings → rename the
+   title to *BagPlanner*, update the summary and description (mention "formerly VendorPlanner", so search
+   still finds it). The URL slug can stay; old links keep working.
+2. **GitHub** (done): the repository is now `MiauwWare/BagPlanner`; GitHub redirects the old URLs. Other
+   clones: `git remote set-url origin https://github.com/MiauwWare/BagPlanner`. Never create a new repo
+   named `VendorPlanner` under the account: that would break the redirect.
+3. **Local dev folders** (done here): the addon folder must be named `BagPlanner` (it must match `BagPlanner.toc`). To
+   test the import, also put the stub at `AddOns/VendorPlanner` (copy `Legacy/VendorPlanner`, or link it).
+4. Before releasing, test the import (step 3 list) with real VendorPlanner data: a character with marks
+   logs in → marks and settings are there, one chat line; `/reload` → still there, no line; a second
+   character → its own marks came along; old full VendorPlanner folder left in place → it gets turned off (for that character)
+   with a chat line.
+
 ## One-time setup (already done)
 
 Only needed again for a new repository or a new CurseForge project.
 
-1. Create the CurseForge project and put its id in `VendorPlanner.toc`: `## X-Curse-Project-ID: <id>`.
+1. Create the CurseForge project and put its id in `BagPlanner.toc`: `## X-Curse-Project-ID: <id>`.
 2. Create a CurseForge API token: https://legacy.curseforge.com/account/api-tokens
 3. In the GitHub repository: Settings → Secrets and variables → Actions → new secret `CF_API_KEY` with
    that token. (The GitHub release uses the built-in `GITHUB_TOKEN`; nothing to set up.)
