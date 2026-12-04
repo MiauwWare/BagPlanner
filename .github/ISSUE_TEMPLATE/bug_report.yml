@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in VendorPlanner doesn't work as it should.
+description: Something in BagPlanner doesn't work as it should.
 title: "[Bug] "
 labels: ["bug"]
 body:
@@ -7,7 +7,7 @@ body:
     attributes:
       value: |
         Thanks for taking the time to report a bug! The more detail you give, the faster it can be fixed.
-        Please check the [open issues](https://github.com/MiauwWare/VendorPlanner/issues) first, in case it's already been reported.
+        Please check the [open issues](https://github.com/MiauwWare/BagPlanner/issues) first, in case it's already been reported.
 
   - type: textarea
     id: what-happened
@@ -41,8 +41,8 @@ body:
   - type: input
     id: version
     attributes:
-      label: VendorPlanner version
-      description: Shown in the CurseForge app, or in game via `/vplan changelog` (bottom left, "Installed").
+      label: BagPlanner version
+      description: Shown in the CurseForge app, or in game via `/bplan changelog` (bottom left, "Installed").
       placeholder: "v1.1.0"
     validations:
       required: true
@@ -71,7 +71,7 @@ body:
     id: addons
     attributes:
       label: Other addons
-      description: Other addons you use that might be involved (bags, vendor/junk sellers, tooltips). Does the bug also happen with only VendorPlanner enabled?
+      description: Other addons you use that might be involved (bags, vendor/junk sellers, tooltips). Does the bug also happen with only BagPlanner enabled?
 
   - type: textarea
     id: extra

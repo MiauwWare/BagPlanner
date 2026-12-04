@@ -1,4 +1,4 @@
--- VendorPlanner: Compat
+-- BagPlanner: Compat
 -- The ONLY place that knows which WoW client the addon runs on. Every difference between clients
 -- (bag/bank layout, bag frames, items a vendor will not take without a confirmation) is answered
 -- here; the other files ask ns.Compat and never test the client themselves.

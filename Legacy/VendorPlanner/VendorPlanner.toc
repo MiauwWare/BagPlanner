@@ -1,0 +1,12 @@
+## Interface: 120107, 120105, 16001
+## Title: VendorPlanner |cff999999(now BagPlanner)|r
+## Notes: VendorPlanner is now called BagPlanner. This small helper only keeps your old marks and settings loadable so BagPlanner can take them over. It has no code of its own: leave it enabled. Made with love by Miauwware.
+## Author: Miauwware
+## Version: @project-version@
+## IconTexture: Interface\AddOns\BagPlanner\media\logo
+## Group: BagPlanner
+## X-BagPlanner-Stub: 1
+## SavedVariables: VendorPlannerDB
+## SavedVariablesPerCharacter: VendorPlannerCharDB
+
+Stub.lua

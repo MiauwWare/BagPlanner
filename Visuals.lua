@@ -1,12 +1,21 @@
--- VendorPlanner: Visuals
--- Tooltip line, coin overlay on default Blizzard bag slots, Baganator corner widget.
+-- BagPlanner: Visuals
+-- Tooltip lines, coin / disenchant overlay on default Blizzard bag slots, Baganator corner widgets.
 -- Performance: when nothing is marked, no GUID lookups happen at all.
 
 local _, ns = ...
 local VP = ns.VP
+local SellMarks, DisenchantMarks = ns.SellMarks, ns.DisenchantMarks
 
 local COIN_ICON = "Interface\\Buttons\\UI-GroupLoot-Coin-Up"
-local MARKED_LINE = "|T" .. COIN_ICON .. ":0|t |cffff7f3fMarked for sale (VendorPlanner)|r"
+local DE_ICON = 136244 -- the Disenchant spell's icon (Spell_Holy_RemoveCurse); a file ID every client has
+local DE_TEXCOORD = 0.08 -- trims the icon's own border so it reads at 16px
+local DE_COLOR = "|cffc080ff"
+local MARKED_LINE = "|T" .. COIN_ICON .. ":0|t |cffff7f3fMarked for sale (BagPlanner)|r"
+local DE_MARKED_LINE = "|T" .. DE_ICON .. ":0|t " .. DE_COLOR .. "Marked for disenchanting (BagPlanner)|r"
+local ADVICE_TTL = 2 -- seconds an advice stays cached while the same item is hovered
+
+local GetContainerItemInfo = C_Container.GetContainerItemInfo
+local CoinText = (C_CurrencyInfo and C_CurrencyInfo.GetCoinTextureString) or GetCoinTextureString
 
 ---------------------------------------------------------------------------
 -- Tooltip (called from Hover.lua for bag items shown in GameTooltip)
@@ -16,19 +25,61 @@ local function KeyText(key)
     return GetBindingText and GetBindingText(key) or key
 end
 
-function ns.DecorateTooltip(tooltip, guid)
+-- The bag tooltip refreshes several times a second while hovered: keep the last answer for a moment.
+local adviceGUID, adviceAt, adviceBest, adviceDE, adviceVendor
+
+local function AddAdvice(tooltip, guid, info)
+    local now = GetTime()
+    if guid ~= adviceGUID or now - adviceAt > ADVICE_TTL then
+        adviceGUID, adviceAt = guid, now
+        adviceBest, adviceDE, adviceVendor = ns.GetAdvice(info.hyperlink, info.stackCount, info.quality)
+    end
+    if not adviceBest then return false end
+    local vendorText = adviceVendor > 0 and CoinText(adviceVendor) or "no vendor value"
+    if adviceBest == "disenchant" then
+        tooltip:AddDoubleLine("Best: " .. DE_COLOR .. "Disenchant|r",
+            "~" .. CoinText(adviceDE) .. "  |cff999999(vendor " .. vendorText .. ")|r", 1, 1, 1, 1, 1, 1)
+    else
+        tooltip:AddDoubleLine("Best: |cffffd200Vendor|r",
+            vendorText .. "  |cff999999(disenchant ~" .. CoinText(adviceDE) .. ")|r", 1, 1, 1, 1, 1, 1)
+    end
+    return true
+end
+
+function ns.DecorateTooltip(tooltip, guid, bag, slot)
     local db = ns.db
     if not db then return end
-    local key = db.keybind
+    local deOn = ns.IsDisenchantEnabled()
+    local key, deKey = db.keybind, db.deKeybind
     local hasKey = key and key ~= ""
+    local hasDEKey = deOn and deKey and deKey ~= "" and deKey ~= key
+    -- Container info only when something below needs it (disenchant planning on).
+    local info = deOn and bag and GetContainerItemInfo(bag, slot) or nil
+    local added = false
+
     if VP:IsMarked(guid) then
         tooltip:AddLine(MARKED_LINE)
         if hasKey then tooltip:AddLine("Press " .. KeyText(key) .. " to unmark", 0.6, 0.6, 0.6) end
-        tooltip:Show()
-    elseif db.showHint and hasKey then
-        tooltip:AddLine("VendorPlanner: press " .. KeyText(key) .. " to mark for sale", 0.6, 0.6, 0.6)
-        tooltip:Show()
+        added = true
+    elseif deOn and DisenchantMarks:IsMarked(guid) then
+        tooltip:AddLine(DE_MARKED_LINE)
+        if hasDEKey then tooltip:AddLine("Press " .. KeyText(deKey) .. " to unmark", 0.6, 0.6, 0.6) end
+        added = true
+    elseif db.showHint then
+        local canDE = hasDEKey and info and ns.IsDisenchantableLink(info.hyperlink, info.quality)
+        if hasKey and canDE then
+            tooltip:AddLine(("BagPlanner: %s to sell, %s to disenchant"):format(KeyText(key), KeyText(deKey)),
+                0.6, 0.6, 0.6)
+            added = true
+        elseif hasKey or canDE then
+            tooltip:AddLine(hasKey and ("BagPlanner: press " .. KeyText(key) .. " to mark for sale")
+                or ("BagPlanner: press " .. KeyText(deKey) .. " to mark for disenchanting"), 0.6, 0.6, 0.6)
+            added = true
+        end
     end
+
+    if deOn and db.showAdvice and info and AddAdvice(tooltip, guid, info) then added = true end
+    if added then tooltip:Show() end
 end
 
 ---------------------------------------------------------------------------
@@ -37,41 +88,64 @@ end
 
 local shown = {} -- [button] = true while its overlay is visible
 
-local function UpdateButton(button, bag, slot)
-    if bag and bag >= 0 and VP:IsSlotMarked(bag, slot) then
-        local tex = button.VendorPlannerMark
+local function SetIcon(tex, kind)
+    if kind == "disenchant" then
+        tex:SetTexture(DE_ICON)
+        tex:SetTexCoord(DE_TEXCOORD, 1 - DE_TEXCOORD, DE_TEXCOORD, 1 - DE_TEXCOORD)
+        tex:SetSize(15, 15)
+    else
+        tex:SetTexture(COIN_ICON)
+        tex:SetTexCoord(0, 1, 0, 1)
+        tex:SetSize(16, 16)
+    end
+end
+
+local function UpdateButton(button, bag, slot, deOn)
+    local kind = bag and bag >= 0 and ns.GetSlotMark(bag, slot, deOn)
+    if kind then
+        local tex = button.BagPlannerMark
         if not tex then
             tex = button:CreateTexture(nil, "OVERLAY", nil, 7)
-            tex:SetTexture(COIN_ICON)
-            tex:SetSize(16, 16)
             tex:SetPoint("TOPLEFT", button, "TOPLEFT", 1, -1)
-            button.VendorPlannerMark = tex
+            button.BagPlannerMark = tex
+        end
+        if button.BagPlannerKind ~= kind then
+            SetIcon(tex, kind)
+            button.BagPlannerKind = kind
         end
         tex:Show()
         shown[button] = true
     elseif shown[button] then
-        button.VendorPlannerMark:Hide()
+        button.BagPlannerMark:Hide()
         shown[button] = nil
     end
 end
 
 local function HideAll()
     for button in pairs(shown) do
-        button.VendorPlannerMark:Hide()
+        button.BagPlannerMark:Hide()
         shown[button] = nil
     end
 end
 
+-- Whether any overlay can show at all; second value: include disenchant marks.
+local function OverlayState()
+    if not (ns.db and ns.db.showOverlay) then return false, false end
+    local deOn = DisenchantMarks.count > 0 and ns.IsDisenchantEnabled()
+    return SellMarks.count > 0 or deOn, deOn
+end
+
 local function UpdateContainerFrame(frame)
     if not (frame and frame:IsShown()) then return end
-    if not (ns.db and ns.db.showOverlay and VP:HasMarks()) then
+    local any, deOn = OverlayState()
+    if not any then
         if next(shown) then HideAll() end
         return
     end
     if frame.EnumerateValidItems then
         for _, button in frame:EnumerateValidItems() do
             local bag = button.GetBagID and button:GetBagID() or button:GetParent():GetID()
-            UpdateButton(button, bag, button:GetID())
+            UpdateButton(button, bag, button:GetID(), deOn)
         end
         return
     end
@@ -79,12 +153,12 @@ local function UpdateContainerFrame(frame)
     if not name then return end
     for i = 1, (frame.size or 36) do
         local button = _G[name .. "Item" .. i]
-        if button then UpdateButton(button, button:GetParent():GetID(), button:GetID()) end
+        if button then UpdateButton(button, button:GetParent():GetID(), button:GetID(), deOn) end
     end
 end
 
 local function UpdateAllContainerFrames()
-    if not (ns.db and ns.db.showOverlay and VP:HasMarks()) then
+    if not OverlayState() then
         if next(shown) then HideAll() end
         return
     end
@@ -114,15 +188,26 @@ local baganator = Baganator and Baganator.API
 
 local function RegisterBaganator()
     if not (baganator and baganator.RegisterCornerWidget) then return end
-    baganator.RegisterCornerWidget("VendorPlanner: marked for sale", "vendorplanner_marked",
+    baganator.RegisterCornerWidget("BagPlanner: marked for sale", "vendorplanner_marked",
         function(_, details)
             if not (details and VP:HasMarks()) then return false end
             return VP:IsMarked(details.guid)
         end,
         function(itemButton)
             local tex = itemButton:CreateTexture(nil, "OVERLAY")
-            tex:SetTexture(COIN_ICON)
-            tex:SetSize(16, 16)
+            SetIcon(tex, "sell")
+            return tex
+        end,
+        { corner = "top_right", priority = 1 })
+    -- Same corner: an item is never marked for both.
+    baganator.RegisterCornerWidget("BagPlanner: marked for disenchanting", "vendorplanner_disenchant",
+        function(_, details)
+            if not (details and DisenchantMarks.count > 0) then return false end
+            return DisenchantMarks:IsMarked(details.guid) and ns.IsDisenchantEnabled()
+        end,
+        function(itemButton)
+            local tex = itemButton:CreateTexture(nil, "OVERLAY")
+            SetIcon(tex, "disenchant")
             return tex
         end,
         { corner = "top_right", priority = 1 })
