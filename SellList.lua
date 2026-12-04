@@ -257,7 +257,7 @@ local function RestorePosition()
 end
 
 local function CreateWindow()
-    frame = CreateFrame("Frame", "VendorPlannerListFrame", UIParent, "BasicFrameTemplateWithInset")
+    frame = ns.Compat.CreatePanelFrame("VendorPlannerListFrame", "VendorPlanner - Sell List")
     frame:Hide()
     frame:SetFrameStrata("MEDIUM")
     frame:SetToplevel(true)
@@ -277,14 +277,10 @@ local function CreateWindow()
         f:StopMovingOrSizing()
         SavePosition()
     end)
-    if not frame.TitleText then
-        frame.TitleText = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        frame.TitleText:SetPoint("TOP", 0, -5)
-    end
 
     -- Scrolling list
     local scroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT", 12, -32)
+    scroll:SetPoint("TOPLEFT", 12, -(frame.insetTop + 10))
     scroll:SetPoint("BOTTOMRIGHT", -32, 38)
     local content = CreateFrame("Frame", nil, scroll)
     content:SetSize(CONTENT_W, 1)
@@ -299,11 +295,11 @@ local function CreateWindow()
 
     -- Footer: shaded band, separator, total
     local band = frame:CreateTexture(nil, "BORDER")
-    band:SetPoint("BOTTOMLEFT", 6, 5)
-    band:SetPoint("TOPRIGHT", frame, "BOTTOMRIGHT", -8, 32)
+    band:SetPoint("BOTTOMLEFT", frame.insetSide + 2, frame.insetBottom)
+    band:SetPoint("TOPRIGHT", frame, "BOTTOMRIGHT", -frame.insetSide, 32)
     band:SetColorTexture(0, 0, 0, 0.3)
     local sep = frame:CreateTexture(nil, "ARTWORK")
-    sep:SetColorTexture(1, 0.82, 0, 0.35)
+    sep:SetColorTexture(1, 1, 1, 0.12)
     sep:SetHeight(1)
     sep:SetPoint("BOTTOMLEFT", 14, 32)
     sep:SetPoint("BOTTOMRIGHT", -32, 32)
