@@ -2,9 +2,19 @@
 
 ## Unreleased
 
+### New
+
+- **Disenchant planning** for enchanters. On by default for characters that know Enchanting; turn it on or off per character in the settings.
+  - Hover an item in your bags and press the disenchant key (default `X`) to mark it for disenchanting. It gets the Disenchant icon in your bags and in Baganator. Marking an item for disenchanting removes its mark for sale, and the other way around.
+  - **Vendor or disenchant?** Disenchantable items in your bags get a tooltip line saying which earns more. Disenchant values come from Auctionator's latest auction house scan.
+  - **Disenchant list** (Ctrl-click the minimap button, or `/vplan disenchant`): every marked item with its estimated disenchant value. Its button disenchants them one per click and shows which item is next.
+  - Items that turn out not to be disenchantable (or need a higher Enchanting skill) are skipped with a chat note and stay marked.
+  - The disenchant list closes when combat starts and comes back afterwards.
+
 ### Improved
 
 - The sell list and What's new windows have a fresh, modern look.
+- `/vplan list`, `/vplan prune` and `/vplan clear` now include disenchant marks.
 
 ## v1.2.0 (2026-12-02)
 

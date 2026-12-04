@@ -15,20 +15,28 @@ ns.DEFAULTS = {
     -- bindings never fire while the cursor is over a UI frame (bag slots). A bare key is fine because
     -- the binding only exists while a bag item's tooltip is shown (Hover.lua).
     keybind = "V",
+    -- Mark-for-disenchant key, same rules. Not "D": that is a movement key (turn right), and the hover
+    -- override would take it away mid-move. "X" (sit / move down) is rarely pressed over a bag item.
+    deKeybind = "X",
     autoSell = true,    -- sell marked items automatically when a merchant opens
     announce = true,    -- chat summary after selling
-    showOverlay = true, -- coin icon on marked bag slots
+    showOverlay = true, -- coin / disenchant icon on marked bag slots
     showHint = false,   -- "press <key> to mark" line on unmarked bag tooltips
+    showAdvice = true,  -- "Best: vendor / disenchant" line on disenchantable bag items (needs Auctionator)
     showMinimap = true, -- minimap button (left-click: sell list, right-click: settings)
     minimapAngle = 225, -- degrees around the minimap
     listWindow = {},    -- sell list window: point, relPoint, x, y, height
+    deListWindow = {},  -- disenchant list window: point, relPoint, x, y, height
     showWhatsNew = false,   -- opt-in: open the What's new window once after an update (else a chat line)
     changelogWindow = {},   -- What's new window: point, relPoint, x, y, height
     -- lastSeenVersion (no default): the addon version the player last logged in with
 }
 
 ns.CHAR_DEFAULTS = {
-    marks = {}, -- [itemGUID] = { itemID, link, count, markedAt }
+    marks = {},   -- marked for sale:          [itemGUID] = { itemID, link, count, markedAt }
+    deMarks = {}, -- marked for disenchanting: same shape. An item is in at most one of the two.
+    -- disenchant (no default): nil = follow the profession (on if this character knows Disenchant),
+    -- true / false = the player's own choice (Disenchant.lua).
 }
 
 -- Cached globals (hot paths)
@@ -85,7 +93,7 @@ function ns.GetSellPrice(itemIDOrLink)
 end
 
 ---------------------------------------------------------------------------
--- Change notification (visuals, Baganator)
+-- Change notification (visuals, Baganator, list windows)
 ---------------------------------------------------------------------------
 
 -- Coalesced: any number of mark changes in one frame (a keypress, a selling pass that unmarks
@@ -104,26 +112,175 @@ function ns.FireMarksChanged()
 end
 
 ---------------------------------------------------------------------------
--- Mark API
+-- Mark sets
+---------------------------------------------------------------------------
+-- Two sets of marks per character, same rules (per GUID, persistent, one-shot):
+--   ns.SellMarks        (ns.char.marks)    sold at the next vendor (Seller.lua)
+--   ns.DisenchantMarks  (ns.char.deMarks)  disenchanted from the disenchant list (DisenchantList.lua)
+-- An item instance is in at most one set: marking it in one removes it from the other.
+-- Each set caches its count, so every hot path returns at once when the set is empty.
+
+local MarkSet = {}
+MarkSet.__index = MarkSet
+local allSets = {}
+
+-- validate(bag, slot, containerInfo) -> true, or false + reason. May be set later (Disenchant.lua).
+local function NewMarkSet(kind, field, validate)
+    local set = setmetatable({ kind = kind, field = field, validate = validate, count = 0 }, MarkSet)
+    allSets[#allSets + 1] = set
+    return set
+end
+
+-- Called once the saved variables are loaded. The table is kept (wiped, never replaced).
+function MarkSet:Attach(char)
+    self.marks = char[self.field]
+    self:Recount()
+end
+
+function MarkSet:Recount()
+    local n = 0
+    if self.marks then for _ in pairs(self.marks) do n = n + 1 end end
+    self.count = n
+end
+
+function MarkSet:Count() return self.count end
+function MarkSet:HasMarks() return self.count > 0 end
+
+function MarkSet:IsMarked(guid)
+    return guid ~= nil and self.count > 0 and self.marks[guid] ~= nil
+end
+
+function MarkSet:IsSlotMarked(bag, slot)
+    if self.count == 0 then return false end
+    local guid = GetGUID(bag, slot)
+    return guid ~= nil and self.marks[guid] ~= nil
+end
+
+-- One pass over the carried bags: { [guid] = bag * 1000 + slot } for this set's marks only.
+function MarkSet:IndexInBags()
+    local index = {}
+    if self.count == 0 then return index end
+    local marks = self.marks
+    for i = 1, #CARRIED_BAGS do
+        local bag = CARRIED_BAGS[i]
+        for slot = 1, GetContainerNumSlots(bag) do
+            local guid = GetGUID(bag, slot)
+            if guid and marks[guid] then index[guid] = bag * 1000 + slot end
+        end
+    end
+    return index
+end
+
+-- Marks the item in bag/slot (and unmarks it in every other set). Returns true, or false + reason.
+function MarkSet:Mark(bag, slot)
+    if not self.marks then return false, "not loaded yet" end
+    local guid = GetGUID(bag, slot)
+    if not guid then return false, "could not identify that item" end
+    local info = C_Container.GetContainerItemInfo(bag, slot)
+    if not info then return false, "empty slot" end
+    if self.validate then
+        local ok, reason = self.validate(bag, slot, info)
+        if not ok then return false, reason end
+    end
+    for i = 1, #allSets do
+        if allSets[i] ~= self then allSets[i]:Unmark(guid) end
+    end
+    if not self.marks[guid] then self.count = self.count + 1 end
+    self.marks[guid] = {
+        itemID = info.itemID,
+        link = info.hyperlink,
+        count = info.stackCount or 1,
+        markedAt = time(),
+    }
+    ns.FireMarksChanged()
+    return true
+end
+
+function MarkSet:Unmark(guid)
+    if self.marks and guid and self.marks[guid] then
+        self.marks[guid] = nil
+        self.count = self.count - 1
+        ns.FireMarksChanged()
+        return true
+    end
+    return false
+end
+
+function MarkSet:UnmarkAll()
+    if not self.marks then return end
+    wipe(self.marks)
+    self.count = 0
+    ns.FireMarksChanged()
+end
+
+-- Toggles the mark on bag/slot. Returns newState (true = marked), or nil + reason.
+function MarkSet:Toggle(bag, slot)
+    local guid = GetGUID(bag, slot)
+    if not guid then return nil, "could not identify that item" end
+    if self:IsMarked(guid) then
+        self:Unmark(guid)
+        return false
+    end
+    local ok, reason = self:Mark(bag, slot)
+    if not ok then return nil, reason end
+    return true
+end
+
+-- Drops marks whose GUID is not in `present`. Returns the number removed (no change event).
+function MarkSet:PruneMissing(present)
+    if self.count == 0 then return 0 end
+    local removed = 0
+    for guid in pairs(self.marks) do
+        if not present[guid] then
+            self.marks[guid] = nil
+            removed = removed + 1
+        end
+    end
+    if removed > 0 then self:Recount() end
+    return removed
+end
+
+local function CanSell(_, _, info)
+    if info.hasNoValue then
+        return false, (info.hyperlink or "That item") .. " has no vendor value and cannot be sold"
+    end
+    return true
+end
+
+local SellMarks = NewMarkSet("sell", "marks", CanSell)
+local DisenchantMarks = NewMarkSet("disenchant", "deMarks") -- validate: ns.CheckDisenchantable
+ns.SellMarks, ns.DisenchantMarks = SellMarks, DisenchantMarks
+VP.SellMarks, VP.DisenchantMarks = SellMarks, DisenchantMarks
+
+-- "sell", "disenchant" or nil for bag/slot, with one GUID lookup (bag overlays).
+-- includeDisenchant = false ignores disenchant marks (disenchant planning is off).
+function ns.GetSlotMark(bag, slot, includeDisenchant)
+    local de = includeDisenchant and DisenchantMarks.count > 0
+    if SellMarks.count == 0 and not de then return nil end
+    local guid = GetGUID(bag, slot)
+    if not guid then return nil end
+    if SellMarks.count > 0 and SellMarks.marks[guid] then return "sell" end
+    if de and DisenchantMarks.marks[guid] then return "disenchant" end
+    return nil
+end
+
+---------------------------------------------------------------------------
+-- Mark API (sell marks; the original public API, used by Seller.lua and the sell list)
 ---------------------------------------------------------------------------
 
-local markCount = 0
-local function Recount()
-    markCount = 0
-    if ns.char then for _ in pairs(ns.char.marks) do markCount = markCount + 1 end end
-end
+function VP:Count() return SellMarks.count end
+function VP:HasMarks() return SellMarks.count > 0 end
+function VP:IsMarked(guid) return SellMarks:IsMarked(guid) end
+function VP:IsSlotMarked(bag, slot) return SellMarks:IsSlotMarked(bag, slot) end
+function VP:IndexMarkedInBags() return SellMarks:IndexInBags() end
+function VP:Mark(bag, slot) return SellMarks:Mark(bag, slot) end
+function VP:Unmark(guid) return SellMarks:Unmark(guid) end
+function VP:UnmarkAll() SellMarks:UnmarkAll() end
+function VP:Toggle(bag, slot) return SellMarks:Toggle(bag, slot) end
 
-function VP:Count() return markCount end
-function VP:HasMarks() return markCount > 0 end
-
-function VP:IsMarked(guid)
-    return guid ~= nil and markCount > 0 and ns.char.marks[guid] ~= nil
-end
-
-function VP:IsSlotMarked(bag, slot)
-    if markCount == 0 then return false end
-    local guid = GetGUID(bag, slot)
-    return guid ~= nil and ns.char.marks[guid] ~= nil
+-- Unmarks everything on this character: sale and disenchant marks.
+function VP:ClearAll()
+    for i = 1, #allSets do allSets[i]:UnmarkAll() end
 end
 
 local function ScanFor(guid, bags)
@@ -143,76 +300,10 @@ function VP:FindInBags(guid, includeBank)
     return bag, slot
 end
 
--- One pass over the carried bags: { [guid] = bag * 1000 + slot } for marked items only.
-function VP:IndexMarkedInBags()
-    local index = {}
-    if markCount == 0 then return index end
-    local marks = ns.char.marks
-    for i = 1, #CARRIED_BAGS do
-        local bag = CARRIED_BAGS[i]
-        for slot = 1, GetContainerNumSlots(bag) do
-            local guid = GetGUID(bag, slot)
-            if guid and marks[guid] then index[guid] = bag * 1000 + slot end
-        end
-    end
-    return index
-end
-
--- Marks the item in bag/slot. Returns true on success, or false + reason.
-function VP:Mark(bag, slot)
-    if not ns.char then return false, "not loaded yet" end
-    local guid = GetGUID(bag, slot)
-    if not guid then return false, "could not identify that item" end
-    local info = C_Container.GetContainerItemInfo(bag, slot)
-    if not info then return false, "empty slot" end
-    if info.hasNoValue then
-        return false, (info.hyperlink or "That item") .. " has no vendor value and cannot be sold"
-    end
-    if not ns.char.marks[guid] then markCount = markCount + 1 end
-    ns.char.marks[guid] = {
-        itemID = info.itemID,
-        link = info.hyperlink,
-        count = info.stackCount or 1,
-        markedAt = time(),
-    }
-    ns.FireMarksChanged()
-    return true
-end
-
-function VP:Unmark(guid)
-    if ns.char and guid and ns.char.marks[guid] then
-        ns.char.marks[guid] = nil
-        markCount = markCount - 1
-        ns.FireMarksChanged()
-        return true
-    end
-    return false
-end
-
-function VP:UnmarkAll()
-    if not ns.char then return end
-    wipe(ns.char.marks)
-    markCount = 0
-    ns.FireMarksChanged()
-end
-
--- Toggles the mark on bag/slot. Returns newState (true = marked), or nil + reason.
-function VP:Toggle(bag, slot)
-    local guid = GetGUID(bag, slot)
-    if not guid then return nil, "could not identify that item" end
-    if self:IsMarked(guid) then
-        self:Unmark(guid)
-        return false
-    end
-    local ok, reason = self:Mark(bag, slot)
-    if not ok then return nil, reason end
-    return true
-end
-
--- Removes marks whose item is no longer in your bags (or bank, if it is open).
+-- Removes marks (sale and disenchant) whose item is no longer in your bags (or bank, if it is open).
 -- Returns number removed.
 function VP:Prune()
-    if markCount == 0 then return 0 end
+    if SellMarks.count == 0 and DisenchantMarks.count == 0 then return 0 end
     local present = {}
     local function Collect(bags)
         for i = 1, #bags do
@@ -226,32 +317,34 @@ function VP:Prune()
     Collect(CARRIED_BAGS)
     if ns.bankOpen then Collect(BANK_BAGS) end
     local removed = 0
-    for guid in pairs(ns.char.marks) do
-        if not present[guid] then
-            ns.char.marks[guid] = nil
-            removed = removed + 1
-        end
-    end
-    if removed > 0 then
-        Recount()
-        ns.FireMarksChanged()
-    end
+    for i = 1, #allSets do removed = removed + allSets[i]:PruneMissing(present) end
+    if removed > 0 then ns.FireMarksChanged() end
     return removed
 end
 
-function VP:PrintList()
-    if markCount == 0 then ns.Print("No items are marked for sale.") return end
-    local index = self:IndexMarkedInBags()
-    ns.Print(("%d item(s) marked for sale:"):format(markCount))
-    for guid, e in pairs(ns.char.marks) do
-        local where = index[guid] and "" or " |cff999999(not in bags)|r"
-        if index[guid] then
-            local pos = index[guid]
+local function PrintSet(set, header)
+    local index = set:IndexInBags()
+    ns.Print(header:format(set.count))
+    for guid, e in pairs(set.marks) do
+        local pos = index[guid]
+        local where = pos and "" or " |cff999999(not in bags)|r"
+        if pos then
             local info = C_Container.GetContainerItemInfo(math.floor(pos / 1000), pos % 1000)
             if info then e.link, e.count = info.hyperlink or e.link, info.stackCount or e.count end
         end
         ns.Print(("  %s x%d%s"):format(e.link or ("item:" .. tostring(e.itemID)), e.count or 1, where))
     end
+end
+
+function VP:PrintList()
+    local de = DisenchantMarks.count
+    if SellMarks.count == 0 and de == 0 then
+        ns.Print(ns.IsDisenchantEnabled and ns.IsDisenchantEnabled()
+            and "No items are marked for sale or disenchanting." or "No items are marked for sale.")
+        return
+    end
+    if SellMarks.count > 0 then PrintSet(SellMarks, "%d item(s) marked for sale:") end
+    if de > 0 then PrintSet(DisenchantMarks, "%d item(s) marked for disenchanting:") end
 end
 
 ---------------------------------------------------------------------------
@@ -288,10 +381,12 @@ ns.RegisterEvent("ADDON_LOADED", function(_, name)
         if key == "ALT-J" or (key and key:find("BUTTON%d")) then VendorPlannerDB.keybind = ns.DEFAULTS.keybind end
         VendorPlannerDB.keyMigrated = true
     end
+    -- Installs from before disenchant planning may have chosen X as their sale key: no default then.
+    if VendorPlannerDB.deKeybind == VendorPlannerDB.keybind then VendorPlannerDB.deKeybind = "" end
     VendorPlannerCharDB = ApplyDefaults(VendorPlannerCharDB or {}, ns.CHAR_DEFAULTS)
     ns.db = VendorPlannerDB
     ns.char = VendorPlannerCharDB
-    Recount()
+    for i = 1, #allSets do allSets[i]:Attach(ns.char) end
     if ns.OnLoaded then ns.OnLoaded() end
     ns.FireMarksChanged()
 end)
@@ -311,6 +406,8 @@ function ns.RunCommand(msg)
         VP:PrintList()
     elseif cmd == "window" or cmd == "show" then
         if ns.ToggleSellList then ns.ToggleSellList() end
+    elseif cmd == "de" or cmd == "disenchant" then
+        if ns.ToggleDisenchantList then ns.ToggleDisenchantList() end
     elseif cmd == "changelog" or cmd == "whatsnew" or cmd == "news" or cmd == "changes" then
         if ns.ToggleChangelog then ns.ToggleChangelog() end
     elseif cmd == "sell" then
@@ -325,10 +422,10 @@ function ns.RunCommand(msg)
         ns.Print(("Removed %d mark(s) for items no longer in your bags%s."):format(removed,
             ns.bankOpen and " or bank" or ""))
     elseif cmd == "clear" then
-        VP:UnmarkAll()
+        VP:ClearAll()
         ns.Print("All marks cleared.")
     else
-        ns.Print("Commands: /vplan [config] | window | changelog | list | sell | prune | clear")
+        ns.Print("Commands: /vplan [config] | window | disenchant | changelog | list | sell | prune | clear")
         ns.Print(("Running on WoW %s (interface %d)."):format(ns.Compat.flavor, ns.Compat.interface))
     end
 end
