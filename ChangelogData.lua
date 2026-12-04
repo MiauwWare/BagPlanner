@@ -6,6 +6,10 @@ local _, ns = ...
 -- Newest first. Blocks: { "h", title } | { "li", level, text } | { "p", text }.
 function ns.GetChangelogData()
 	return {
+		{ version = "Unreleased", date = nil, blocks = {
+			{ "h", "Improved" },
+			{ "li", 1, "The sell list and What's new windows have a fresh, modern look." },
+		} },
 		{ version = "v1.2.0", date = "2026-12-02", blocks = {
 			{ "h", "New" },
 			{ "li", 1, "|cffffd100Retail support.|r VendorPlanner now works on Retail as well as WoW Forever, from the same download." },
