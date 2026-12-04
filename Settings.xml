@@ -7,7 +7,7 @@
 	-->
 
 	<!-- "Mark / unmark keybind" row: label on the left, capture button where Blizzard's controls sit. -->
-	<Frame name="VendorPlannerKeybindRowTemplate" mixin="VendorPlannerKeybindRowMixin" virtual="true">
+	<Frame name="BagPlannerKeybindRowTemplate" mixin="BagPlannerKeybindRowMixin" virtual="true">
 		<Size x="280" y="26"/>
 		<Layers>
 			<Layer level="OVERLAY">
@@ -36,7 +36,7 @@
 	</Frame>
 
 	<!-- A line of text (credit). Fixed height, like Blizzard's rows. -->
-	<Frame name="VendorPlannerTextRowTemplate" mixin="VendorPlannerTextRowMixin" virtual="true">
+	<Frame name="BagPlannerTextRowTemplate" mixin="BagPlannerTextRowMixin" virtual="true">
 		<Size x="280" y="30"/>
 		<Layers>
 			<Layer level="OVERLAY">

@@ -1,11 +1,12 @@
-# VendorPlanner — project spec for AI assistants
+# BagPlanner — project spec for AI assistants
 
 World of Warcraft addon for **Forever** and **Retail**, one TOC and one zip
 (`## Interface: 120107, 120105, 16001`). Forever is Classic-era game rules on the **modern** client, so
 both clients share the modern APIs (`C_Container`, `C_Item.GetItemGUID`, `TooltipDataProcessor`, the
 `Settings` API) and the modern bag layout (reagent bag index, character bank tabs). Forever's game data
 is Classic (no real reagent bag, no warband bank).
-No external libraries; plain Lua/XML + Blizzard API. Optional integration: **Baganator**.
+No external libraries; plain Lua/XML + Blizzard API. Optional integrations: **Baganator** (corner icons),
+**Auctionator** (disenchant prices, via its public `Auctionator.API.v1`).
 
 ## Multi-client design (read before adding client-specific code)
 
@@ -17,24 +18,56 @@ No external libraries; plain Lua/XML + Blizzard API. Optional integration: **Bag
   harmless: a bag ID the client lacks reports 0 slots. The bag/bank layout mirrors Syndicator's
   `Core/Constants.lua` (known to work on both clients); check it when a client changes its bags.
 - `CARRIED_BAGS` (sold from) must never contain bank or keyring IDs.
-- Adding a client: its interface number on the TOC line, Compat branch if its layout differs,
-  the CI check in `release.yml`, and RELEASING.md > Supported clients.
+- Adding a client: its interface number on the TOC line (**both** TOCs: `BagPlanner.toc` and the
+  legacy stub, see Renamed), Compat branch if its layout differs, the CI check in `release.yml`, and
+  RELEASING.md > Supported clients.
 
 Author / credit: **Miauwware** — "Made with love by Miauwware" must stay in the TOC (`## Author`,
-`## Notes`), the settings page (last row) and the changelog. Formerly named "JunkPlanner" (renamed
-before first release; no data migration was done).
+`## Notes`), the settings page (last row) and the changelog. Released as **VendorPlanner** (v1.0–v1.2;
+renamed to BagPlanner once it planned disenchanting too, with a data migration: see Renamed). Before its
+first release it was called "JunkPlanner" (no migration for that one).
+
+## Renamed from VendorPlanner (read before touching saved variables, the TOC or packaging)
+
+WoW keeps saved variables per addon **folder**, so a renamed addon can't see its old data, and an updater
+may leave the old folder next to the new one (both would run). The fix, kept for as long as players may
+still be on VendorPlanner data:
+
+- **Same CurseForge project** (`## X-Curse-Project-ID: 1844528`): existing installs get BagPlanner as a
+  normal update. Never create a new project for it.
+- **Stub addon** `Legacy/VendorPlanner/` (TOC + a comment-only `Stub.lua`, `## X-BagPlanner-Stub: 1`).
+  `.pkgmeta` `move-folders` ships it as a top-level `VendorPlanner` folder. It declares the old
+  `VendorPlannerDB` / `VendorPlannerCharDB`, so the game keeps loading the old files; and because it has
+  the old folder name, installing it replaces the old addon's TOC, so the old code can't run.
+- `BagPlanner.toc` lists `VendorPlanner` in `## OptionalDeps` (stub loads first). `Core.lua`
+  `ImportOldName()` (at `ADDON_LOADED`): if `BagPlannerDB` / `BagPlannerCharDB` is nil, adopt the old table;
+  if the character data already exists (BagPlanner ran once without the stub), merge the old marks in
+  (never overwrite a current mark). Then set the old globals to nil (the stub's files are written back
+  empty). Per account once, per character at each character's first login. One chat line after the
+  account import.
+- Old full addon still loaded (no `X-BagPlanner-Stub` metadata, e.g. a partial manual install): at
+  `PLAYER_LOGIN`, `C_AddOns.DisableAddOn("VendorPlanner", UnitName("player"))` + a chat line asking for
+  `/reload`. **This character only, never all**: the enabled state is stored per folder name, so a global
+  disable would also switch off the stub later and the other characters' data would never be imported.
+- **The stub's `## Interface` line must equal `BagPlanner.toc`'s** (an out-of-date stub isn't loaded and
+  the import silently stops). `release.yml` fails the release otherwise.
+- Kept on purpose: slash aliases `/vplan` and `/vendorplanner`; Baganator widget **IDs**
+  `vendorplanner_marked` / `vendorplanner_disenchant` (Baganator saves corner settings by ID; only the
+  labels say BagPlanner). The GitHub repo is `MiauwWare/BagPlanner` (renamed; old URLs redirect).
+- Released changelog entries keep the old name (history). Dev testing of the import: make
+  `AddOns/VendorPlanner` a copy of (or junction to) `Legacy/VendorPlanner`, since WoW doesn't load nested folders.
 
 ## What it does (user requirements — do not regress)
 
 1. While **not** at a vendor, the user hovers an item in their bags and presses a **configurable keybind**
    (modifiers allowed, e.g. `V`, `ALT-J`, `CTRL-SHIFT-X`) to mark/unmark it "to sell".
-   Keybind is set in the addon's own settings (Esc > Options > AddOns > VendorPlanner).
+   Keybind is set in the addon's own settings (Esc > Options > AddOns > BagPlanner).
    **Default `V`** ("V for Vendor"): a bare key is deliberate — the user found modifier combos clunky, and the
    override only exists while a bag item tooltip is shown (default `V` = nameplate toggle, lost only then).
    **Keyboard only:** mouse-button bindings never fire while the cursor is over a UI frame (bag slots),
    so the capture UI rejects mouse buttons and a one-time migration (`keyMigrated`) resets old
    `ALT-J`/`BUTTON*` values to the default.
-2. Next time a merchant opens, marked items are **sold automatically** (toggleable; `/vplan sell` manual).
+2. Next time a merchant opens, marked items are **sold automatically** (toggleable; `/bplan sell` manual).
 3. **Per-instance, not per-itemID.** Two identical items, one marked → only that one is sold.
 4. **A stack is one unit.** Split 20 into 10+10, mark one stack → only that stack is sold.
 5. Marks **persist** across `/reload`, logout, restarts (SavedVariables).
@@ -42,14 +75,30 @@ before first release; no data migration was done).
 7. **All settings are findable via the Options search box.**
 8. **As lightweight as possible** (see Performance rules).
 
+### Disenchant planning (added after v1.2.0)
+
+9. A per-character toggle, **on by default if the character knows Disenchant** (spell 13262, same ID on
+   both clients). `BagPlannerCharDB.disenchant`: `nil` = automatic (follows the profession), `true`/`false`
+   = the player's choice; ticking the box back to the automatic value stores `nil` again.
+10. A second configurable hover key (**default `X`**: `D` is a movement key, and the override would take it
+    away mid-move) marks/unmarks an item "to be disenchanted". Same identity rules as sale marks
+    (per GUID, persistent, one-shot). An item is marked for sale **or** for disenchanting, never both:
+    marking in one set removes it from the other. The two keys must differ (settings refuse a duplicate;
+    load clears `deKeybind` if it equals `keybind`).
+11. **Vendor or disenchant advice**: a tooltip line on disenchantable bag items ("Best: Disenchant ~X (vendor Y)")
+    from `Auctionator.API.v1.GetDisenchantPriceByItemLink` vs the vendor price; a tie goes to the vendor.
+    No Auctionator / no scan = no advice, `?` in the list. Setting `showAdvice`.
+12. **Disenchant list window** (like the sell list) with a button that disenchants the marked items in the
+    bags **one per click** and shows which item is next (gold bar on its row; the button's tooltip is that item).
+
 ## Core design decisions
 
 - **Identity = item GUID** (`C_Item.GetItemGUID(ItemLocation)`). Unique per item instance/stack, stable
   across sessions and bag moves/sorting. Never key marks by itemID or bag/slot.
   - Splitting a stack: the original keeps its GUID (stays marked); the split-off part gets a new GUID.
   - Dragging a marked stack *onto* another stack destroys the marked GUID → orphaned mark (cleanable with
-    `/vplan prune`). Stacking onto the marked one keeps the mark; the whole stack is sold. Accepted behavior.
-- **Keybind = override binding scoped to hover.** `SetOverrideBindingClick(VendorPlannerMarkButton, true, key, ...)`
+    `/bplan prune`). Stacking onto the marked one keeps the mark; the whole stack is sold. Accepted behavior.
+- **Keybind = override binding scoped to hover.** `SetOverrideBindingClick(BagPlannerMarkButton, true, key, ...)`
   only while the real `GameTooltip` shows a bag item; cleared otherwise. Bindings are protected in combat →
   cleared on `PLAYER_REGEN_DISABLED`, re-synced on `PLAYER_REGEN_ENABLED`; no marking in combat (by design).
 - **Hover detection** = `TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item)` using
@@ -69,6 +118,27 @@ before first release; no data migration was done).
   - Items whose sale opens a confirmation popup (`Compat.GetSellBlockReason`: refundable purchase,
     loot trade timer) are skipped once per visit, stay marked, and get a chat note. Never sell through a popup.
   - Only carried bags (`Compat.CARRIED_BAGS`: backpack, 4 bags, reagent bag) are sold from. Banked marked items stay marked.
+- **Mark sets** (`Core.lua`): `ns.SellMarks` (`char.marks`) and `ns.DisenchantMarks` (`char.deMarks`), one
+  `MarkSet` class (cached count, `Mark/Unmark/Toggle/IsMarked/IsSlotMarked/IndexInBags/PruneMissing`, a
+  `validate(bag, slot, info)` hook). The original `VP:*` methods are the sell set and are what `Seller.lua`
+  uses; the Seller only ever sees sale marks, so a disenchant mark can never be sold.
+- **Disenchant safety** (`DisenchantList.lua`): casting is protected, so the button is our own
+  `SecureActionButtonTemplate` (`type=spell`, `spell`=Disenchant name, `target-bag`/`target-slot`; the
+  pattern EllesmereUIBags uses on Forever). Rules:
+  - Attributes are set **only out of combat**. The window then holds a protected child, so it can only be
+    shown/hidden out of combat: `PLAYER_REGEN_DISABLED` disarms + hides it (reopens after combat); opening it
+    in combat is refused (it opens when combat ends).
+  - The button only ever targets a carried-bag slot holding a disenchant-marked GUID, and **PreClick re-checks**
+    it (same GUID in that slot, still marked, not locked, not casting, no spell cursor up); on any doubt it
+    clears the attributes so the click does nothing. **Never relax this**: a wrong target destroys an item.
+  - Click registration is the single edge the secure handler acts on (`ActionButtonUseKeyDown`), left button only.
+  - `SpellStopTargeting` is **protected**: never call it. While a spell cursor is up, the button becomes the
+    secure `type=stop` action ("Cancel spell cursor").
+  - A mark is removed only when the GUID we cast on has left the carried bags after our click (one-shot).
+    Failed/interrupted casts keep it; a permanent error (`ERR_CANT_BE_DISENCHANTED`, skill too low, ...) skips
+    that item until the window closes, with a chat note. Pending casts time out after 10s.
+  - Disenchantability (`Disenchant.lua`): weapon/armor, quality 2–4, not shirt/tabard/cosmetic, and (at mark
+    time) no "Cannot be disenchanted" tooltip line. Enchanting skill is not checked up front (the cast fails, see above).
 
 ## Settings panel (`Settings.lua` + `Settings.xml`) — read before touching
 
@@ -87,34 +157,41 @@ before first release; no data migration was done).
 ## Performance rules
 
 - Zero work while idle: no OnUpdate, no BAG_UPDATE listeners, no tickers outside a sale. (Exceptions that
-  only run while the user interacts: minimap button OnUpdate while dragging; the sell list window listens to
-  `BAG_UPDATE_DELAYED`/`GET_ITEM_INFO_RECEIVED` only while shown.)
+  only run while the user interacts: minimap button OnUpdate while dragging; the list windows listen to
+  `BAG_UPDATE_DELAYED`/`GET_ITEM_INFO_RECEIVED` only while shown; the disenchant watcher listens to
+  `UNIT_SPELLCAST_*`/`UI_ERROR_MESSAGE`/`CURRENT_SPELL_CAST_CHANGED` only while a cast is pending or, after a
+  click, while the disenchant list is shown.)
+- The tooltip advice is cached per hovered GUID for 2s (bag tooltips refresh several times a second).
 - `ns.FireMarksChanged` is coalesced to one call on the next frame (keypress / selling many items = one refresh).
 - Baganator refreshes are requested with `{ RefreshReason.ItemWidgets }` only. The default reasons include
   `Searches`, which re-categorizes + re-layouts the whole category view (a visible hitch on every keypress).
-- `markCount` is cached; every hot path (`IsSlotMarked`, overlays, Baganator widget, `MERCHANT_SHOW`)
-  returns immediately when nothing is marked.
+- Each mark set caches its count; every hot path (`IsSlotMarked`, overlays, Baganator widgets, `MERCHANT_SHOW`)
+  returns immediately when nothing is marked. Overlays use `ns.GetSlotMark` (one GUID lookup for both sets).
 - GUID lookups reuse one `ItemLocation` object (`scratchLoc`) and check `GetContainerItemID` first
   (empty slots skip the GUID call).
 - Bag overlays piggy-back on Blizzard's own container refresh hooks (`Compat.ForEachBagFrame`: bag
   windows + retail's `ContainerFrameCombinedBags`); no own bag scans.
 - Seller builds one `guid → bag*1000+slot` index per tick (`VP:IndexMarkedInBags`) instead of a scan per item.
 - Settings rows are built lazily by Blizzard; nothing UI-related is created at load except the hidden
-  bind button and the event frame. The minimap button is created at `PLAYER_LOGIN` (if enabled); the sell
-  list window on first open.
+  bind buttons and the event frame. The minimap button is created at `PLAYER_LOGIN` (if enabled); each list
+  window (and the secure Disenchant button) on first open.
 
 ## Files
 
 | File | Responsibility |
 |---|---|
-| `VendorPlanner.toc` | Metadata, SavedVariables, supported clients (`## Interface`), load order (Compat → Core → Visuals → Hover → Seller → SellList → Minimap → ChangelogData → Changelog → Settings.xml → Settings.lua). |
+| `Legacy/VendorPlanner/` | Saved-data stub for the old name (see Renamed). Shipped as top-level `VendorPlanner`. |
+| `BagPlanner.toc` | Metadata, SavedVariables, supported clients (`## Interface`), load order (Compat → Core → Disenchant → Visuals → Hover → Seller → ListWindow → SellList → DisenchantList → Minimap → ChangelogData → Changelog → Settings.xml → Settings.lua). |
 | `Compat.lua` | Per-client differences (see Multi-client design), incl. `CreatePanelFrame` (modern `DefaultPanelFlatTemplate` window or classic fallback, used by the sell list and What's new windows). Loaded first; no events, no frames at load. |
-| `Core.lua` | DB init/defaults, GUID helpers, mark API (`VP:Mark/Unmark/Toggle/IsMarked/IsSlotMarked/FindInBags/IndexMarkedInBags/Prune/PrintList`), event bus (`ns.RegisterEvent`), `ns.OnMarksChanged`, slash commands (`ns.RunCommand`). |
-| `Visuals.lua` | Tooltip lines (`ns.DecorateTooltip`), coin overlay on Blizzard bag buttons, Baganator corner widget `vendorplanner_marked`. |
-| `Hover.lua` | Hover state, scoped override binding (`ns.SyncBinding`), `ns.ToggleHovered`. |
-| `Seller.lua` | Merchant session / selling loop. |
-| `SellList.lua` | Sell list window (`ns.ToggleSellList`, `ns.GetSellSummary`): rows `Nx [icon][link] value` + total, title "VendorPlanner - Sell List (N)", vertical resize, position saved in `db.listWindow`. |
-| `Minimap.lua` | Minimap button (`ns.UpdateMinimapButton`): left = sell list, right = settings, drag = `db.minimapAngle`. |
+| `Core.lua` | DB init/defaults, GUID helpers, `MarkSet` + `ns.SellMarks`/`ns.DisenchantMarks`, sale mark API (`VP:Mark/Unmark/Toggle/IsMarked/IsSlotMarked/IndexMarkedInBags`), `VP:FindInBags/Prune/PrintList/ClearAll`, `ns.GetSlotMark`, event bus (`ns.RegisterEvent`), `ns.OnMarksChanged`, slash commands (`ns.RunCommand`). |
+| `Disenchant.lua` | No frames/events: `ns.KnowsDisenchant`, `ns.IsDisenchantEnabled/SetDisenchantEnabled`, `ns.IsDisenchantableLink` (quick) / `ns.CheckDisenchantable` (mark-time validate), Auctionator prices `ns.GetDisenchantValue`, `ns.GetAdvice`. |
+| `Visuals.lua` | Tooltip lines (`ns.DecorateTooltip`: marked line, hint, advice), coin / Disenchant-icon overlay on Blizzard bag buttons, Baganator corner widgets `vendorplanner_marked` + `vendorplanner_disenchant`. |
+| `Hover.lua` | Hover state, two scoped override bindings (`ns.SyncBinding`; the disenchant one only while planning is on), `ns.ToggleHovered` / `ns.ToggleHoveredDisenchant`. |
+| `Seller.lua` | Merchant session / selling loop (sale marks only). |
+| `ListWindow.lua` | `ns.CreateListWindow(spec)`: the shared list window (rows `Nx [icon][link] value` + total, vertical resize, saved position, right-click unmark, bag events only while shown). Spec fields documented in the file header. |
+| `SellList.lua` | Sell list spec (`ns.ToggleSellList`, `ns.GetSellSummary`), title "BagPlanner - Sell List (N)", `db.listWindow`. |
+| `DisenchantList.lua` | Disenchant list spec (`ns.ToggleDisenchantList`, `ns.GetDisenchantSummary`), `db.deListWindow`, the secure Disenchant button + cast watcher (see Disenchant safety). |
+| `Minimap.lua` | Minimap button (`ns.UpdateMinimapButton`): left = sell list, Ctrl = disenchant list (shown when planning is on), right = settings, Shift = what's new, drag = `db.minimapAngle`. |
 | `ChangelogData.lua` | **GENERATED** from `CHANGELOG.md` by `tools/make_changelog.py`. Never edit by hand. |
 | `Changelog.lua` | What's new window (`ns.ShowChangelog/ToggleChangelog`): version list left, notes right; after an update: one chat line, or the window if the user opted in (`showWhatsNew`, default **off** by user choice; `db.lastSeenVersion`). |
 | `Settings.xml` / `Settings.lua` | Row templates + mixins, settings category, `ns.OpenSettings`. |
@@ -127,19 +204,20 @@ Logo design: a slightly tilted clipboard with a sell-list (two ticked boxes = ma
 and a cat-eared gold coin in front (vendor money; the cat ears are the Miauwware signature), on a purple
 rounded tile with a gold rim, sparkle top-right. Must stay readable at 64px — check `art/logo-64.png`. Original artwork — keep it that way (no Blizzard icon assets).
 
-Shared state lives on the addon namespace `ns`; `_G.VendorPlanner` exposes the `VP` API.
+Shared state lives on the addon namespace `ns`; `_G.BagPlanner` exposes the `VP` API.
 
 ## Saved data
 
-- `VendorPlannerDB` (account): `keybind` (string, `""` = disabled), `autoSell`, `announce`, `showOverlay`, `showHint`, `showMinimap`, `showWhatsNew`;
-  UI state (no settings row): `minimapAngle`, `listWindow`, `changelogWindow`, `lastSeenVersion`.
-- `VendorPlannerCharDB` (per character): `marks[guid] = { itemID, link, count, markedAt }`.
+- `BagPlannerDB` (account): `keybind` (string, `""` = disabled), `deKeybind`, `autoSell`, `announce`, `showOverlay`, `showHint`, `showAdvice`, `showMinimap`, `showWhatsNew`;
+  UI state (no settings row): `minimapAngle`, `listWindow`, `deListWindow`, `changelogWindow`, `lastSeenVersion`.
+- `BagPlannerCharDB` (per character): `marks[guid]` (for sale) and `deMarks[guid]` (for disenchanting), both
+  `{ itemID, link, count, markedAt }`; `disenchant` (nil = automatic, see requirement 9).
   `link`/`count` are display-only (refreshed when listing/selling); the GUID key is the source of truth.
 - New settings: add to `ns.DEFAULTS` (Core.lua) and a `Proxy(...)` row in Settings.lua.
 
 ## Slash commands
 
-`/vplan` or `/vendorplanner` → settings · `window` (sell list) · `changelog` (what's new) · `list` · `sell` (at vendor) · `prune` (needs bank open, or `prune force`) · `clear`.
+`/bplan` or `/bagplanner` (old names `/vplan`, `/vendorplanner` still work) → settings · `window` (sell list) · `disenchant`/`de` (disenchant list) · `changelog` (what's new) · `list` (both sets) · `sell` (at vendor) · `prune` (both sets; needs bank open, or `prune force`) · `clear` (both sets).
 
 ## Releasing (CurseForge)
 
@@ -167,9 +245,15 @@ renders the selected version from pooled font strings.
 
 - Guard APIs that might not exist on this client. Language-server warnings on guarded fallbacks and on
   Settings globals (`CreateSettingsButtonInitializer`, `DefaultTooltipMixin`, …) are expected.
-- No taint: never touch secure frames or call protected functions; only insecure frames/hooks.
-- Chat output via `ns.Print`. Only edit inside `VendorPlanner/` (the AddOns folder holds third-party addons).
-- Testing is manual in-game (`/reload`), on **both** clients before a release (RELEASING.md step 3): mark/unmark via key, `/vplan list`, split a stack and mark one half,
+- No taint: never touch Blizzard's secure frames or call protected functions; only insecure frames/hooks.
+  The one exception is our **own** secure Disenchant button (`DisenchantList.lua`), whose attributes are set
+  out of combat only; the player's click performs the protected cast. Check a function's wiki page for
+  `#protected` before calling it (e.g. `SpellStopTargeting` is protected).
+- Chat output via `ns.Print`. Only edit inside `BagPlanner/` (the AddOns folder holds third-party addons).
+- Testing is manual in-game (`/reload`), on **both** clients before a release (RELEASING.md step 3): mark/unmark via key, `/bplan list`, split a stack and mark one half,
   mark one of two identical items, `/reload` then vendor, buy back a sold item (must not be re-sold), enter
   combat while hovering (binding must release), open settings and type normally (no key swallowing), search
-  "sell"/"keybind" in Options.
+  "sell"/"keybind" in Options. Disenchanting (enchanter + Auctionator): advice line on a green, `X` marks
+  (icon, sale mark swapped), disenchant list button disenchants one per click and drops the mark, an item
+  needing more skill is skipped with a note, sort bags while the list is open (button re-targets), enter
+  combat with the list open (closes, reopens), non-enchanter: no DE key/advice unless ticked.
