@@ -3,6 +3,9 @@
 Plan your vendor trip ahead of time. Hover an item in your bags, press a key, and that exact item
 is sold automatically the next time you open a vendor.
 
+Enchanters can plan their disenchanting the same way: mark items with a second key, see whether
+vendoring or disenchanting earns more, and disenchant everything marked one click at a time.
+
 Works on **WoW Forever** and **Retail** (same download).
 
 *Made with love by Miauwware.*
@@ -14,6 +17,31 @@ Works on **WoW Forever** and **Retail** (same download).
    coin icon (default bags and Baganator).
 3. Press the key again on a marked item to unmark it.
 4. Talk to any vendor. Marked items are sold and their marks are removed.
+
+## Disenchanting
+
+On by default for characters that know Enchanting (turn it on or off per character in the settings).
+
+1. Hover a weapon or armor piece (green, blue or purple) in your bags and press the disenchant key
+   (default **X**). The tooltip shows *Marked for disenchanting*, and the slot gets the Disenchant icon.
+   Marking an item for disenchanting removes its mark for sale, and the other way around.
+2. Open the disenchant list: Ctrl-click the minimap button, or type `/vplan disenchant`.
+3. Click **Disenchant next**: the item with the gold bar is disenchanted. Click again for the next one.
+   Hover the button to see exactly which item is next.
+
+**Vendor or disenchant?** Disenchantable items in your bags get a tooltip line saying which earns more:
+*Best: Disenchant ~1g 20s (vendor 35s)*. In the disenchant list, a value shown in orange means a vendor
+pays more for that item. Disenchant values are [Auctionator](https://www.curseforge.com/wow/addons/auctionator)'s
+estimate from its latest auction house scan; without Auctionator, or before your first scan, there is no
+advice and the list shows `?`.
+
+- Only items you marked are ever disenchanted, one per click. The button checks the item again right
+  before each cast.
+- An item that can't be disenchanted, or needs a higher Enchanting skill, is skipped with a chat note. It stays
+  marked; reopen the list to try it again, or right-click it to remove it.
+- The disenchant list can't stay open in combat (casting from it is a protected action). It closes when
+  combat starts and comes back afterwards.
+- The disenchant key is X rather than D, because D is a movement key.
 
 ## Behavior
 
@@ -44,13 +72,15 @@ Options search box.
   Right-click the button to unbind it. Mouse buttons can't be used, because WoW ignores mouse-button
   bindings while the cursor is over your bags.
 - Keybind hint on unmarked item tooltips
-- Coin icon on marked items
+- Coin / disenchant icon on marked items
 - Auto-sell when a vendor opens
 - Chat summary after selling
 - Buttons to list marked items or unmark everything
+- Disenchant planning on/off (per character), the mark-for-disenchant keybind, and the vendor-or-disenchant
+  tooltip advice
 
-In Baganator you can move or hide the coin icon under its icon-corner settings
-(the entry is called *VendorPlanner: marked for sale*).
+In Baganator you can move or hide the icons under its icon-corner settings
+(the entries are called *VendorPlanner: marked for sale* and *VendorPlanner: marked for disenchanting*).
 
 ## Commands
 
@@ -58,11 +88,12 @@ In Baganator you can move or hide the coin icon under its icon-corner settings
 |---|---|
 | `/vplan` | Open settings |
 | `/vplan window` | Open the sell list window (or left-click the minimap button) |
+| `/vplan disenchant` | Open the disenchant list window (or Ctrl-click the minimap button) |
 | `/vplan changelog` | Show what's new in this and earlier versions (or Shift-click the minimap button) |
-| `/vplan list` | List marked items in chat |
+| `/vplan list` | List marked items (for sale and for disenchanting) in chat |
 | `/vplan sell` | Sell marked items now (at a vendor). Useful when auto-sell is off. |
 | `/vplan prune` | Remove marks for items you no longer have. Open your bank first, or use `/vplan prune force`. |
-| `/vplan clear` | Unmark everything |
+| `/vplan clear` | Unmark everything (for sale and for disenchanting) |
 
 ## Bugs, feedback and ideas
 

@@ -1,5 +1,6 @@
 -- VendorPlanner: Minimap button
--- Left-click: sell list window. Right-click: settings. Shift-click: what's new. Drag: move around the minimap.
+-- Left-click: sell list window. Ctrl-click: disenchant list. Right-click: settings. Shift-click: what's new.
+-- Drag: move around the minimap.
 -- No libraries; same look and placement maths as the common minimap button library.
 -- OnUpdate exists only while dragging.
 
@@ -61,18 +62,32 @@ local function OnEnter(self)
     if self.dragging then return end
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
     GameTooltip:AddLine("VendorPlanner")
+    local coins = (C_CurrencyInfo and C_CurrencyInfo.GetCoinTextureString) or GetCoinTextureString
     local marked, inBags, total = ns.GetSellSummary()
     if marked == 0 then
         GameTooltip:AddLine("Nothing is marked for sale.", 1, 1, 1)
     else
-        local coins = (C_CurrencyInfo and C_CurrencyInfo.GetCoinTextureString) or GetCoinTextureString
         GameTooltip:AddDoubleLine(("%d item(s) to sell"):format(inBags), coins(total), 1, 1, 1, 1, 1, 1)
         if marked > inBags then
             GameTooltip:AddLine(("%d more marked but not in your bags"):format(marked - inBags), 0.6, 0.6, 0.6)
         end
     end
+    local deOn = ns.IsDisenchantEnabled()
+    if deOn then
+        local deMarked, deInBags, deTotal = ns.GetDisenchantSummary()
+        if deMarked == 0 then
+            GameTooltip:AddLine("Nothing is marked for disenchanting.", 1, 1, 1)
+        else
+            GameTooltip:AddDoubleLine(("%d item(s) to disenchant"):format(deInBags),
+                deTotal > 0 and ("~" .. coins(deTotal)) or "", 1, 1, 1, 1, 1, 1)
+            if deMarked > deInBags then
+                GameTooltip:AddLine(("%d more marked but not in your bags"):format(deMarked - deInBags), 0.6, 0.6, 0.6)
+            end
+        end
+    end
     GameTooltip:AddLine(" ")
     GameTooltip:AddLine("|cffffd200Left-click|r  sell list", 1, 1, 1)
+    if deOn then GameTooltip:AddLine("|cffffd200Ctrl-click|r  disenchant list", 1, 1, 1) end
     GameTooltip:AddLine("|cffffd200Right-click|r  settings", 1, 1, 1)
     GameTooltip:AddLine("|cffffd200Shift-click|r  what's new", 1, 1, 1)
     GameTooltip:AddLine("|cffffd200Drag|r  move button", 1, 1, 1)
@@ -111,6 +126,8 @@ local function Create()
             if ns.OpenSettings then ns.OpenSettings() end
         elseif IsShiftKeyDown() then
             if ns.ToggleChangelog then ns.ToggleChangelog() end
+        elseif IsControlKeyDown() then
+            if ns.ToggleDisenchantList then ns.ToggleDisenchantList() end
         elseif ns.ToggleSellList then
             ns.ToggleSellList()
         end

@@ -57,7 +57,13 @@ local function StopCapture(row)
 end
 
 local function Capture(row, key)
-    if row.data then row.data.setting:SetValue(key) end
+    local data = row.data
+    -- The sale and disenchant keys must differ (data.otherKey / otherName: the other key's setting).
+    if data and data.otherKey and ns.db and ns.db[data.otherKey] == key then
+        ns.Print(("%s is already your %s key."):format(KeyText(key), data.otherName or "other"))
+    elseif data then
+        data.setting:SetValue(key)
+    end
     StopCapture(row)
 end
 
@@ -147,10 +153,10 @@ end
 ---------------------------------------------------------------------------
 
 StaticPopupDialogs["VENDORPLANNER_CLEAR_ALL"] = {
-    text = "Unmark all items marked for sale by VendorPlanner?",
+    text = "Unmark all items marked by VendorPlanner (for sale and for disenchanting) on this character?",
     button1 = YES,
     button2 = NO,
-    OnAccept = function() VP:UnmarkAll() end,
+    OnAccept = function() VP:ClearAll() end,
     timeout = 0,
     whileDead = true,
     hideOnEscape = true,
@@ -187,15 +193,17 @@ local function BuildSettings()
         .. "Escape or a click cancels, right-click unbinds.\n\n"
         .. "The key is only taken over while a bag item's tooltip is showing and you are out of combat; "
         .. "the rest of the time it keeps its normal function.")
+    keyData.otherKey, keyData.otherName = "deKeybind", "mark for disenchant"
     layout:AddInitializer(Settings.CreateSettingInitializer("VendorPlannerKeybindRowTemplate", keyData))
 
     Settings.CreateCheckbox(category,
         Proxy("showHint", Settings.VarType.Boolean, "Show keybind hint on tooltips"),
-        "Adds a 'press <key> to mark for sale' line to tooltips of unmarked bag items.")
+        "Adds a 'press <key> to mark' line to tooltips of unmarked bag items.")
 
     Settings.CreateCheckbox(category,
-        Proxy("showOverlay", Settings.VarType.Boolean, "Coin icon on marked items", ns.RefreshVisuals),
-        "Shows a coin icon on marked bag slots (default bags). In Baganator, use its icon corner settings.")
+        Proxy("showOverlay", Settings.VarType.Boolean, "Coin / disenchant icon on marked items", ns.RefreshVisuals),
+        "Shows a coin icon on bag slots marked for sale, and the Disenchant icon on slots marked for "
+        .. "disenchanting (default bags). In Baganator, use its icon corner settings.")
 
     Settings.CreateCheckbox(category,
         Proxy("showMinimap", Settings.VarType.Boolean, "Show minimap button", ns.UpdateMinimapButton),
@@ -222,7 +230,49 @@ local function BuildSettings()
 
     layout:AddInitializer(CreateSettingsButtonInitializer("Unmark all items", "Unmark all",
         function() StaticPopup_Show("VENDORPLANNER_CLEAR_ALL") end,
-        "Remove every mark on this character. Nothing is sold.", true))
+        "Remove every mark on this character, for sale and for disenchanting. Nothing is sold or disenchanted.", true))
+
+    -- Disenchanting ---------------------------------------------------------
+    layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Disenchanting"))
+
+    -- Per character, and its default follows the profession (Disenchant.lua). Spells are not
+    -- always known yet while the addon loads, so the default is looked up when it is needed.
+    local deEnabled = Settings.RegisterProxySetting(category, "VendorPlanner_disenchant", Settings.VarType.Boolean,
+        "Plan disenchanting (this character)", ns.KnowsDisenchant(),
+        ns.IsDisenchantEnabled, ns.SetDisenchantEnabled)
+    if type(deEnabled.GetDefaultValue) == "function" then
+        function deEnabled:GetDefaultValue() return ns.KnowsDisenchant() end
+    end
+    Settings.CreateCheckbox(category, deEnabled,
+        "Mark items for disenchanting with their own key, see whether vendoring or disenchanting earns "
+        .. "more, and disenchant marked items one click at a time from the disenchant list.\n\n"
+        .. "Saved per character. On by default for characters that know Enchanting.")
+
+    local deKeybind = Proxy("deKeybind", Settings.VarType.String, "Mark for disenchant keybind", function(value)
+        ns.SyncBinding()
+        WarnIfBound(value)
+    end)
+    local deKeyData = Settings.CreateSettingInitializerData(deKeybind, nil,
+        "Hover an item in your bags and press this key to mark or unmark it for disenchanting. "
+        .. "Marking it for disenchanting removes a mark for sale, and the other way around.\n\n"
+        .. "Left-click, then press a key (Alt / Ctrl / Shift combinations work). "
+        .. "Escape or a click cancels, right-click unbinds. It must differ from the mark-for-sale key.\n\n"
+        .. "Like that key, it is only taken over while a bag item's tooltip is showing and you are out of "
+        .. "combat, and only while disenchant planning is on.")
+    deKeyData.otherKey, deKeyData.otherName = "keybind", "mark for sale"
+    layout:AddInitializer(Settings.CreateSettingInitializer("VendorPlannerKeybindRowTemplate", deKeyData))
+
+    Settings.CreateCheckbox(category,
+        Proxy("showAdvice", Settings.VarType.Boolean, "Vendor or disenchant advice on tooltips"),
+        "On disenchantable items in your bags, adds a line saying which earns more: selling it to a "
+        .. "vendor, or disenchanting it and selling the materials.\n\n"
+        .. "Disenchant values are Auctionator's estimate, based on its latest auction house scan. Without "
+        .. "Auctionator, or before you have scanned, there is no advice.")
+
+    layout:AddInitializer(CreateSettingsButtonInitializer("Disenchant list window", "Open disenchant list",
+        function() if ns.ToggleDisenchantList then ns.ToggleDisenchantList() end end,
+        "Open a window listing every item marked for disenchanting with its estimated value. Its button "
+        .. "disenchants them one per click. Also: Ctrl-click the minimap button or type /vplan disenchant.", true))
 
     -- Updates --------------------------------------------------------------
     layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Updates"))
