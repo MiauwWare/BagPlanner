@@ -149,3 +149,41 @@ function Compat.CreatePanelFrame(name, title)
     end
     return f, modern
 end
+
+-- Tabs hanging below a window, Blizzard style (PanelTabButtonTemplate, as on the character frame),
+-- or plain buttons where the client lacks that template. The caller anchors them.
+local tabTemplate -- resolved on first use: template name, or false
+function Compat.CreateTab(parent, name)
+    if tabTemplate == nil then
+        local known = not (C_XMLUtil and C_XMLUtil.GetTemplateInfo)
+            or C_XMLUtil.GetTemplateInfo("PanelTabButtonTemplate") ~= nil
+        tabTemplate = known and "PanelTabButtonTemplate" or false
+    end
+    local tab = CreateFrame("Button", name, parent, tabTemplate or "UIPanelButtonTemplate")
+    tab.bagPlannerPanelTab = tabTemplate and true or false
+    if not tab.bagPlannerPanelTab then tab:SetSize(120, 22) end
+    return tab
+end
+
+-- Space between two tabs, and the first tab's offset from the window's bottom-left corner.
+function Compat.TabSpacing(tab)
+    if tab.bagPlannerPanelTab then return 3, 12, 2 end
+    return 4, 12, -2
+end
+
+function Compat.SetTabText(tab, text)
+    tab:SetText(text)
+    if tab.bagPlannerPanelTab and PanelTemplates_TabResize then
+        PanelTemplates_TabResize(tab, 15, nil, 70)
+    end
+end
+
+function Compat.SetTabSelected(tab, selected)
+    if tab.bagPlannerPanelTab and PanelTemplates_SelectTab and PanelTemplates_DeselectTab then
+        if selected then PanelTemplates_SelectTab(tab) else PanelTemplates_DeselectTab(tab) end
+    elseif selected then
+        tab:LockHighlight()
+    else
+        tab:UnlockHighlight()
+    end
+end

@@ -1,12 +1,12 @@
--- BagPlanner: Disenchant list window
+-- BagPlanner: Disenchanting tab of the list window
 -- Everything marked for disenchanting, valued at its estimated disenchant value (Auctionator),
 -- drawn by ListWindow.lua. The footer button disenchants the marked items in your bags, one per click.
 --
 -- The button is a SecureActionButton of our own (type "spell" = Disenchant, target-bag / target-slot):
 -- casting needs the player's own click. Rules for it:
 --   * Attributes are only set out of combat. A window holding a protected child may only be shown /
---     hidden out of combat too, so the window is disarmed and closed on PLAYER_REGEN_DISABLED (the last
---     moment that is allowed) and reopens after combat. It cannot be opened during combat.
+--     hidden out of combat too, so the button is disarmed and the window closed on PLAYER_REGEN_DISABLED
+--     (the last moment that is allowed; ListWindow.lua reopens it after combat).
 --   * SAFETY: the button only ever targets a bag slot holding a disenchant-marked item, and PreClick
 --     checks that again right before the cast (same GUID in that slot, still marked, not locked, not
 --     casting). On any doubt it clears the attributes, so the click does nothing. Never relax this:
@@ -17,8 +17,8 @@
 --     while a spell cursor is up.
 --   * A mark is removed only when the item we cast on has left the bags (one-shot, like a sale).
 --     An item that fails for good ("cannot be disenchanted", skill too low) is skipped until the
---     window closes, with a chat note; it stays marked.
--- Event listeners (watcher) exist only while a cast is pending or, after a click, while the window is shown.
+--     tab is left or the window closes, with a chat note; it stays marked.
+-- Event listeners (watcher) exist only while a cast is pending or, after a click, while the tab is shown.
 
 local _, ns = ...
 local VP = ns.VP
@@ -41,7 +41,7 @@ for _, name in ipairs({ "ERR_CANT_BE_DISENCHANTED", "ERR_CANT_BE_DISENCHANTED_SK
     if type(text) == "string" and text ~= "" then PERMANENT_ERRORS[text] = true end
 end
 
-local window            -- ns.CreateListWindow object (frame built on first open)
+local window = ns.ListWindow -- the list window (ListWindow.lua); this file adds its Disenchanting tab
 local button            -- the secure Disenchant button, built with the frame
 local armed             -- { guid, bag, slot, link }: what the button targets right now
 local stopArmed = false -- the button is the secure "stop" action (cancels a spell cursor)
@@ -50,7 +50,6 @@ local lastClick         -- { guid, link, at }: for blaming an error message on t
 local skipped = {}      -- [guid] = error text: failed for good, skipped until the window closes
 local nextGUID          -- the item the button disenchants next (row marker, tooltips)
 local token = 0         -- bumped when pending changes: invalidates its timeout
-local reopenAfterCombat = false
 local watcher, watching -- event frame for the cast; registered only while needed
 local clickKind         -- set by PreClick for PostClick: "cast", "stop" or nil (nothing happened)
 
@@ -168,7 +167,7 @@ function ClearPending()
     pending = nil
     token = token + 1
     SyncWatcher()
-    if window then window:QueueRefresh() end
+    window:QueueRefresh()
 end
 
 function CheckPending(timedOut)
@@ -194,9 +193,9 @@ local function OnError(message)
     if issecretvalue and issecretvalue(message) then return end
     if GetTime() - c.at > ERROR_WINDOW or not PERMANENT_ERRORS[message] or skipped[c.guid] then return end
     skipped[c.guid] = message
-    ns.Print(("Could not disenchant %s (%s). It stays marked, and is skipped until you reopen the disenchant list.")
+    ns.Print(("Could not disenchant %s (%s). It stays marked, and is skipped until you reopen the Disenchanting tab.")
         :format(c.link or "an item", message))
-    if pending and pending.guid == c.guid then ClearPending() elseif window then window:QueueRefresh() end
+    if pending and pending.guid == c.guid then ClearPending() else window:QueueRefresh() end
 end
 
 local function OnWatchEvent(_, event, ...)
@@ -207,7 +206,7 @@ local function OnWatchEvent(_, event, ...)
         OnError(type(b) == "string" and b or a) -- (messageType, message); older clients: (message)
     elseif event == "CURRENT_SPELL_CAST_CHANGED" then
         -- A spell cursor came or went: switch the button between "Cancel spell cursor" and casting.
-        if IsTargeting() ~= stopArmed and window then window:QueueRefresh() end
+        if IsTargeting() ~= stopArmed then window:QueueRefresh() end
     else
         local _, _, spellID = ...
         if spellID ~= ns.DISENCHANT_SPELL or not pending then return end
@@ -220,7 +219,7 @@ local function OnWatchEvent(_, event, ...)
 end
 
 function SyncWatcher()
-    local want = pending ~= nil or (lastClick ~= nil and window ~= nil and window:IsShown())
+    local want = pending ~= nil or (lastClick ~= nil and window:IsShown("disenchant"))
     if want == watching then return end
     watching = want
     if not watcher then
@@ -326,32 +325,12 @@ end
 ---------------------------------------------------------------------------
 
 local function DecorateRow(row, e)
-    -- Gold bar + tint on the row the button disenchants next.
-    if e.guid == nextGUID then
-        if not row.BagPlannerNext then
-            local tint = row:CreateTexture(nil, "BACKGROUND", nil, 1)
-            tint:SetAllPoints()
-            tint:SetColorTexture(1, 0.82, 0, 0.08)
-            local bar = row:CreateTexture(nil, "BORDER", nil, 1)
-            bar:SetPoint("TOPLEFT")
-            bar:SetPoint("BOTTOMLEFT")
-            bar:SetWidth(3)
-            bar:SetColorTexture(1, 0.82, 0, 0.9)
-            row.BagPlannerNext = { tint, bar }
-        end
-        row.BagPlannerNext[1]:Show()
-        row.BagPlannerNext[2]:Show()
-    elseif row.BagPlannerNext then
-        row.BagPlannerNext[1]:Hide()
-        row.BagPlannerNext[2]:Hide()
-    end
+    if e.guid == nextGUID then row:SetMarker(true) end -- gold bar: the item the button disenchants next
     -- Value color: red = skipped, orange = the vendor pays more than disenchanting, white otherwise.
     if skipped[e.guid] then
         row.Money:SetTextColor(1, 0.3, 0.3)
     elseif e.value and e.vendorValue > e.value then
         row.Money:SetTextColor(1, 0.6, 0.2)
-    else
-        row.Money:SetTextColor(1, 1, 1)
     end
 end
 
@@ -370,12 +349,27 @@ local function TooltipLines(e, tooltip)
     end
 end
 
-window = ns.CreateListWindow({
-    name = "BagPlannerDisenchantFrame",
+-- Leaving the tab (or closing the window): the button stops targeting anything.
+local function OnDeselect()
+    wipe(skipped)
+    lastClick, nextGUID = nil, nil
+    Disarm() -- no-op in combat: already disarmed when combat started
+    if button and not InCombatLockdown() then button:Hide() end
+    SyncWatcher()
+end
+
+local function OnSelect()
+    if button and not InCombatLockdown() then button:Show() end
+end
+
+window:AddTab({
+    key = "disenchant",
+    label = "Disenchanting",
+    icon = 136244, -- the Disenchant spell's icon
     set = DisenchantMarks,
-    savedKey = "deListWindow",
-    defaultX = 340, -- beside the sell list, not on top of it
-    title = function(n) return ("BagPlanner - Disenchant List (%d)"):format(n) end,
+    secure = true, -- holds the secure Disenchant button (ListWindow.lua: Combat)
+    isAvailable = function() return ns.IsDisenchantEnabled() or DisenchantMarks.count > 0 end,
+    unavailableText = "Disenchant planning is off for this character: turn it on in the BagPlanner settings.",
     valueOf = function(e)
         e.vendorValue = ns.GetSellPrice(e.link or e.itemID) * e.count
         local de = ns.GetDisenchantValue(e.link)
@@ -387,42 +381,18 @@ window = ns.CreateListWindow({
     removeText = "Right-click: remove from the disenchant list",
     footerHeight = FOOTER_H,
     onCreate = CreateButton,
+    onSelect = OnSelect,
+    onDeselect = OnDeselect,
     onEntries = function(_, entries) SyncButton(entries) end,
     decorateRow = DecorateRow,
     tooltipLines = TooltipLines,
-    onHide = function()
-        wipe(skipped)
-        lastClick, nextGUID = nil, nil
-        Disarm() -- no-op in combat: already disarmed when combat started
-        SyncWatcher()
-    end,
 })
 
--- Combat: the window holds a secure button, so it can only change visibility out of combat.
-ns.RegisterEvent("PLAYER_REGEN_DISABLED", function()
-    -- Fires just before lockdown: the last moment to disarm and close.
-    Disarm()
-    if window:IsShown() then
-        reopenAfterCombat = true
-        window:Hide()
-    end
-end)
-ns.RegisterEvent("PLAYER_REGEN_ENABLED", function()
-    if reopenAfterCombat then
-        reopenAfterCombat = false
-        window:Show()
-    end
-end)
+-- Combat starts: disarm (ListWindow.lua closes the window, and reopens it afterwards).
+ns.RegisterEvent("PLAYER_REGEN_DISABLED", Disarm)
 
 -- For the minimap tooltip: number of marks, number in bags, estimated value of those in bags.
-function ns.GetDisenchantSummary() return window:Summary() end
+function ns.GetDisenchantSummary() return window:Summary("disenchant") end
 
-function ns.ToggleDisenchantList()
-    if not ns.db then return end
-    if InCombatLockdown() then
-        reopenAfterCombat = true
-        ns.Print("The disenchant list opens when combat ends.")
-        return
-    end
-    window:Toggle()
-end
+-- Toggles the window on the Disenchanting tab.
+function ns.ToggleDisenchantList() window:Toggle("disenchant") end
