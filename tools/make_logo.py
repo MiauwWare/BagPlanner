@@ -1,4 +1,4 @@
-"""Generate the VendorPlanner logo without any third-party packages.
+"""Generate the BagPlanner logo without any third-party packages.
 
 Outputs (paths relative to the addon folder):
   media/logo.tga    64x64 32-bit TGA  - in-game icon (## IconTexture)

@@ -1,4 +1,4 @@
--- VendorPlanner: Hover + keybinds
+-- BagPlanner: Hover + keybinds
 -- Tracks which bag item (by GUID) the GameTooltip is showing, and binds the configured keys
 -- (mark for sale; mark for disenchant, when disenchant planning is on) ONLY while such a tooltip
 -- is visible (override bindings, out of combat). Outside of that the keys keep their normal function.
@@ -13,9 +13,9 @@ local GetItemLocation = C_Item.GetItemLocation
 local hoverGUID = nil
 
 -- Insecure buttons the override bindings click. Not secure actions. Each owns its own binding.
-local markButton = CreateFrame("Button", "VendorPlannerMarkButton", UIParent)
+local markButton = CreateFrame("Button", "BagPlannerMarkButton", UIParent)
 markButton:Hide()
-local deMarkButton = CreateFrame("Button", "VendorPlannerDisenchantMarkButton", UIParent)
+local deMarkButton = CreateFrame("Button", "BagPlannerDisenchantMarkButton", UIParent)
 deMarkButton:Hide()
 
 local boundKey, boundDEKey = nil, nil -- keys currently held as override bindings

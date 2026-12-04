@@ -1,5 +1,5 @@
 name: Feedback
-description: Share what you think of VendorPlanner, good or bad.
+description: Share what you think of BagPlanner, good or bad.
 title: "[Feedback] "
 labels: ["feedback"]
 body:
@@ -19,5 +19,5 @@ body:
   - type: input
     id: version
     attributes:
-      label: VendorPlanner version (optional)
+      label: BagPlanner version (optional)
       placeholder: "v1.1.0"

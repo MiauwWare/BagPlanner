@@ -1,4 +1,4 @@
--- VendorPlanner: Minimap button
+-- BagPlanner: Minimap button
 -- Left-click: sell list window. Ctrl-click: disenchant list. Right-click: settings. Shift-click: what's new.
 -- Drag: move around the minimap.
 -- No libraries; same look and placement maths as the common minimap button library.
@@ -6,7 +6,7 @@
 
 local _, ns = ...
 
-local ICON = "Interface\\AddOns\\VendorPlanner\\media\\logo"
+local ICON = "Interface\\AddOns\\BagPlanner\\media\\logo"
 local RADIUS_PAD = 5
 
 local rad, deg, cos, sin, sqrt, max, min = math.rad, math.deg, math.cos, math.sin, math.sqrt, math.max, math.min
@@ -61,7 +61,7 @@ end
 local function OnEnter(self)
     if self.dragging then return end
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-    GameTooltip:AddLine("VendorPlanner")
+    GameTooltip:AddLine("BagPlanner")
     local coins = (C_CurrencyInfo and C_CurrencyInfo.GetCoinTextureString) or GetCoinTextureString
     local marked, inBags, total = ns.GetSellSummary()
     if marked == 0 then
@@ -95,7 +95,7 @@ local function OnEnter(self)
 end
 
 local function Create()
-    button = CreateFrame("Button", "VendorPlannerMinimapButton", Minimap)
+    button = CreateFrame("Button", "BagPlannerMinimapButton", Minimap)
     button:SetSize(31, 31)
     button:SetFrameStrata("MEDIUM")
     button:SetFrameLevel(8)

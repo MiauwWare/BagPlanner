@@ -1,4 +1,4 @@
--- VendorPlanner: Sell list window
+-- BagPlanner: Sell list window
 -- Everything marked for sale, with its vendor value and the total (ListWindow.lua draws it):
 --   4x [Item]           31g 20s 10c
 --   ------------------------------
@@ -7,12 +7,12 @@
 local _, ns = ...
 
 local window = ns.CreateListWindow({
-    name = "VendorPlannerListFrame",
+    name = "BagPlannerListFrame",
     set = ns.SellMarks,
     savedKey = "listWindow",
-    title = function(n) return ("VendorPlanner - Sell List (%d)"):format(n) end,
+    title = function(n) return ("BagPlanner - Sell List (%d)"):format(n) end,
     valueOf = function(e) return ns.GetSellPrice(e.link or e.itemID) * e.count end,
-    emptyText = "Nothing is marked for sale.\nHover an item in your bags and press your VendorPlanner key.",
+    emptyText = "Nothing is marked for sale.\nHover an item in your bags and press your BagPlanner key.",
     notInBagsText = "Not in your bags: it is sold once you carry it to a vendor.",
     removeText = "Right-click: remove from the sell list",
 })

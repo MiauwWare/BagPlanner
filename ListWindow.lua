@@ -1,4 +1,4 @@
--- VendorPlanner: list window (shared by the sell list and the disenchant list)
+-- BagPlanner: list window (shared by the sell list and the disenchant list)
 -- A small, vertically resizable window listing the items of one mark set:
 --   4x [Item]           31g 20s 10c
 --   ------------------------------
@@ -182,7 +182,7 @@ function ns.CreateListWindow(spec)
         item:SetScript("OnEnter", ItemOnEnter)
         item:SetScript("OnLeave", ItemOnLeave)
         item:SetScript("OnClick", ItemOnClick)
-        item.vendorPlannerWindow = window
+        item.bagPlannerWindow = window
         item.Icon = item:CreateTexture(nil, "ARTWORK")
         item.Icon:SetSize(ICON_SIZE, ICON_SIZE)
         item.Icon:SetPoint("LEFT")
@@ -225,7 +225,7 @@ function ns.CreateListWindow(spec)
     -----------------------------------------------------------------------
 
     local function IsOurItem(owner)
-        return owner and owner.vendorPlannerWindow == window
+        return owner and owner.bagPlannerWindow == window
     end
 
     local function Refresh()

@@ -1,12 +1,12 @@
 name: Feature request
-description: Suggest a new feature or an addition to VendorPlanner.
+description: Suggest a new feature or an addition to BagPlanner.
 title: "[Feature] "
 labels: ["enhancement"]
 body:
   - type: markdown
     attributes:
       value: |
-        Got an idea to make VendorPlanner better? Please check the [open issues](https://github.com/MiauwWare/VendorPlanner/issues) first, in case someone already suggested it; if so, add a 👍 there instead.
+        Got an idea to make BagPlanner better? Please check the [open issues](https://github.com/MiauwWare/BagPlanner/issues) first, in case someone already suggested it; if so, add a 👍 there instead.
 
   - type: textarea
     id: problem

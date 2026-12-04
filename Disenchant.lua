@@ -1,4 +1,4 @@
--- VendorPlanner: Disenchant
+-- BagPlanner: Disenchant
 -- The non-UI half of disenchant planning:
 --   * is it on for this character (per-character setting; by default: does the character know Disenchant)
 --   * can an item be disenchanted
@@ -108,7 +108,7 @@ ns.DisenchantMarks.validate = ns.CheckDisenchantable
 -- the latest scanned price of each material: Classic tables on Forever, per-expansion tables on Retail
 -- (Warlords of Draenor and later). Looked up lazily, so load order does not matter.
 
-local CALLER = "VendorPlanner"
+local CALLER = "BagPlanner"
 
 local function PriceAPI()
     local atr = Auctionator

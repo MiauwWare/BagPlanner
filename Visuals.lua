@@ -1,4 +1,4 @@
--- VendorPlanner: Visuals
+-- BagPlanner: Visuals
 -- Tooltip lines, coin / disenchant overlay on default Blizzard bag slots, Baganator corner widgets.
 -- Performance: when nothing is marked, no GUID lookups happen at all.
 
@@ -10,8 +10,8 @@ local COIN_ICON = "Interface\\Buttons\\UI-GroupLoot-Coin-Up"
 local DE_ICON = 136244 -- the Disenchant spell's icon (Spell_Holy_RemoveCurse); a file ID every client has
 local DE_TEXCOORD = 0.08 -- trims the icon's own border so it reads at 16px
 local DE_COLOR = "|cffc080ff"
-local MARKED_LINE = "|T" .. COIN_ICON .. ":0|t |cffff7f3fMarked for sale (VendorPlanner)|r"
-local DE_MARKED_LINE = "|T" .. DE_ICON .. ":0|t " .. DE_COLOR .. "Marked for disenchanting (VendorPlanner)|r"
+local MARKED_LINE = "|T" .. COIN_ICON .. ":0|t |cffff7f3fMarked for sale (BagPlanner)|r"
+local DE_MARKED_LINE = "|T" .. DE_ICON .. ":0|t " .. DE_COLOR .. "Marked for disenchanting (BagPlanner)|r"
 local ADVICE_TTL = 2 -- seconds an advice stays cached while the same item is hovered
 
 local GetContainerItemInfo = C_Container.GetContainerItemInfo
@@ -68,12 +68,12 @@ function ns.DecorateTooltip(tooltip, guid, bag, slot)
     elseif db.showHint then
         local canDE = hasDEKey and info and ns.IsDisenchantableLink(info.hyperlink, info.quality)
         if hasKey and canDE then
-            tooltip:AddLine(("VendorPlanner: %s to sell, %s to disenchant"):format(KeyText(key), KeyText(deKey)),
+            tooltip:AddLine(("BagPlanner: %s to sell, %s to disenchant"):format(KeyText(key), KeyText(deKey)),
                 0.6, 0.6, 0.6)
             added = true
         elseif hasKey or canDE then
-            tooltip:AddLine(hasKey and ("VendorPlanner: press " .. KeyText(key) .. " to mark for sale")
-                or ("VendorPlanner: press " .. KeyText(deKey) .. " to mark for disenchanting"), 0.6, 0.6, 0.6)
+            tooltip:AddLine(hasKey and ("BagPlanner: press " .. KeyText(key) .. " to mark for sale")
+                or ("BagPlanner: press " .. KeyText(deKey) .. " to mark for disenchanting"), 0.6, 0.6, 0.6)
             added = true
         end
     end
@@ -103,27 +103,27 @@ end
 local function UpdateButton(button, bag, slot, deOn)
     local kind = bag and bag >= 0 and ns.GetSlotMark(bag, slot, deOn)
     if kind then
-        local tex = button.VendorPlannerMark
+        local tex = button.BagPlannerMark
         if not tex then
             tex = button:CreateTexture(nil, "OVERLAY", nil, 7)
             tex:SetPoint("TOPLEFT", button, "TOPLEFT", 1, -1)
-            button.VendorPlannerMark = tex
+            button.BagPlannerMark = tex
         end
-        if button.VendorPlannerKind ~= kind then
+        if button.BagPlannerKind ~= kind then
             SetIcon(tex, kind)
-            button.VendorPlannerKind = kind
+            button.BagPlannerKind = kind
         end
         tex:Show()
         shown[button] = true
     elseif shown[button] then
-        button.VendorPlannerMark:Hide()
+        button.BagPlannerMark:Hide()
         shown[button] = nil
     end
 end
 
 local function HideAll()
     for button in pairs(shown) do
-        button.VendorPlannerMark:Hide()
+        button.BagPlannerMark:Hide()
         shown[button] = nil
     end
 end
@@ -188,7 +188,7 @@ local baganator = Baganator and Baganator.API
 
 local function RegisterBaganator()
     if not (baganator and baganator.RegisterCornerWidget) then return end
-    baganator.RegisterCornerWidget("VendorPlanner: marked for sale", "vendorplanner_marked",
+    baganator.RegisterCornerWidget("BagPlanner: marked for sale", "vendorplanner_marked",
         function(_, details)
             if not (details and VP:HasMarks()) then return false end
             return VP:IsMarked(details.guid)
@@ -200,7 +200,7 @@ local function RegisterBaganator()
         end,
         { corner = "top_right", priority = 1 })
     -- Same corner: an item is never marked for both.
-    baganator.RegisterCornerWidget("VendorPlanner: marked for disenchanting", "vendorplanner_disenchant",
+    baganator.RegisterCornerWidget("BagPlanner: marked for disenchanting", "vendorplanner_disenchant",
         function(_, details)
             if not (details and DisenchantMarks.count > 0) then return false end
             return DisenchantMarks:IsMarked(details.guid) and ns.IsDisenchantEnabled()
