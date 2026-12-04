@@ -2,20 +2,22 @@
 
 ## Unreleased
 
-**VendorPlanner is now BagPlanner**, since it plans more than vendor trips. Your marks and settings come along by themselves, and `/vplan` still works next to the new `/bplan`. A small *VendorPlanner (now BagPlanner)* entry stays in your AddOns list to keep the old data loadable: leave it enabled.
+**VendorPlanner is now BagPlanner**, since it plans more than vendor trips. Your marks and settings come along by themselves. The slash command is now `/bplan` (or `/bagplanner`); `/vplan` is gone. A small *VendorPlanner (now BagPlanner)* entry stays in your AddOns list to keep the old data loadable: leave it enabled.
 
 ### New
 
 - **Disenchant planning** for enchanters. On by default for characters that know Enchanting; turn it on or off per character in the settings.
   - Hover an item in your bags and press the disenchant key (default `X`) to mark it for disenchanting. It gets the Disenchant icon in your bags and in Baganator. Marking an item for disenchanting removes its mark for sale, and the other way around.
   - **Vendor or disenchant?** Disenchantable items in your bags get a tooltip line saying which earns more. Disenchant values come from Auctionator's latest auction house scan.
-  - **Disenchant list** (Ctrl-click the minimap button, or `/bplan disenchant`): every marked item with its estimated disenchant value. Its button disenchants them one per click and shows which item is next.
+  - **What does it disenchant into?** The tooltip of a disenchantable item in your bags lists the materials it can give, how many, the chance of each, what each is worth on average, and the expected disenchant value. Needs Auctionator.
+  - **Disenchanting tab** (Ctrl-click the minimap button, or `/bplan disenchant`): every marked item with its estimated disenchant value. Its button disenchants them one per click and shows which item is next.
   - Items that turn out not to be disenchantable (or need a higher Enchanting skill) are skipped with a chat note and stay marked.
-  - The disenchant list closes when combat starts and comes back afterwards.
+  - Once you have used the Disenchanting tab, the BagPlanner window closes when combat starts and comes back afterwards.
 
 ### Improved
 
-- The sell list and What's new windows have a fresh, modern look.
+- **One BagPlanner window** with a **Vendoring** and a **Disenchanting** tab, each showing how many items are marked. Left-click the minimap button to open it on the tab you used last.
+- The BagPlanner and What's new windows have a fresh, modern look.
 - `/bplan list`, `/bplan prune` and `/bplan clear` now include disenchant marks.
 
 ## v1.2.0 (2026-12-02)
