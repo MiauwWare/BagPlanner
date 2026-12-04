@@ -71,8 +71,11 @@ addon thinks it is on. `/reload`, and check at least:
 - [ ] Mark several items, visit a vendor: everything marked is sold, chat summary is correct.
 - [ ] Buy back a sold item: it is **not** sold again at the next vendor.
 - [ ] `/reload` keeps the marks.
-- [ ] Minimap button: left-click sell list, right-click settings, Shift-click what's new, drag works.
-- [ ] Sell list: rows, icons, total, resize, right-click to unmark.
+- [ ] Minimap button: left-click BagPlanner window, Ctrl-click Disenchanting tab, right-click settings,
+      Shift-click what's new, drag works.
+- [ ] BagPlanner window: both tabs (counts on the tabs, switching, the tab is remembered), rows, icons,
+      total, resize, right-click to unmark. Disenchant planning off: no Disenchanting tab.
+- [ ] Disenchantable bag item tooltip: the materials (amount, chance, value) and the expected value.
 - [ ] `/bplan changelog` shows the new notes correctly.
 - [ ] Esc > Options > AddOns > BagPlanner opens; searching "sell" / "keybind" finds the settings;
       typing in the search box works (no key swallowing).

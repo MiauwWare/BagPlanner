@@ -207,7 +207,7 @@ local function BuildSettings()
 
     Settings.CreateCheckbox(category,
         Proxy("showMinimap", Settings.VarType.Boolean, "Show minimap button", ns.UpdateMinimapButton),
-        "Left-click the minimap button to open the sell list, right-click for these settings, drag to move it.")
+        "Left-click the minimap button to open the list window, right-click for these settings, drag to move it.")
 
     -- Selling ---------------------------------------------------------------
     layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Selling"))
@@ -220,10 +220,10 @@ local function BuildSettings()
         Proxy("announce", Settings.VarType.Boolean, "Chat summary after selling"),
         "Print what was sold and for how much.")
 
-    layout:AddInitializer(CreateSettingsButtonInitializer("Sell list window", "Open sell list",
+    layout:AddInitializer(CreateSettingsButtonInitializer("Sell list (Vendoring tab)", "Open sell list",
         function() if ns.ToggleSellList then ns.ToggleSellList() end end,
-        "Open a window listing every marked item with its vendor value and the total. "
-        .. "Also: left-click the minimap button or type /bplan window.", true))
+        "Open the list window on its Vendoring tab: every item marked for sale with its vendor value and "
+        .. "the total. Also: left-click the minimap button or type /bplan window.", true))
 
     layout:AddInitializer(CreateSettingsButtonInitializer("List marked items", "List in chat",
         function() VP:PrintList() end, "Print every marked item to chat.", true))
@@ -269,10 +269,17 @@ local function BuildSettings()
         .. "Disenchant values are Auctionator's estimate, based on its latest auction house scan. Without "
         .. "Auctionator, or before you have scanned, there is no advice.")
 
-    layout:AddInitializer(CreateSettingsButtonInitializer("Disenchant list window", "Open disenchant list",
+    Settings.CreateCheckbox(category,
+        Proxy("showBreakdown", Settings.VarType.Boolean, "Show what items disenchant into"),
+        "On disenchantable items in your bags, lists the materials disenchanting gives: how many, the "
+        .. "chance of getting each, what each is worth on average, and the expected disenchant value.\n\n"
+        .. "Chances and prices come from Auctionator (its disenchant tables and latest scan).")
+
+    layout:AddInitializer(CreateSettingsButtonInitializer("Disenchant list (Disenchanting tab)", "Open disenchant list",
         function() if ns.ToggleDisenchantList then ns.ToggleDisenchantList() end end,
-        "Open a window listing every item marked for disenchanting with its estimated value. Its button "
-        .. "disenchants them one per click. Also: Ctrl-click the minimap button or type /bplan disenchant.", true))
+        "Open the list window on its Disenchanting tab: every item marked for disenchanting with its "
+        .. "estimated value. Its button disenchants them one per click. Also: Ctrl-click the minimap button "
+        .. "or type /bplan disenchant.", true))
 
     -- Updates --------------------------------------------------------------
     layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Updates"))
