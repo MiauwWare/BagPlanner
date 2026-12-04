@@ -1,4 +1,4 @@
--- VendorPlanner: What's new (changelog) window
+-- BagPlanner: What's new (changelog) window
 -- Content comes from ChangelogData.lua, which is GENERATED from CHANGELOG.md by
 -- tools/make_changelog.py: never write release notes here.
 --
@@ -290,7 +290,7 @@ local function CreateWindow()
     data = ns.GetChangelogData and ns.GetChangelogData() or {}
     ComputeNew()
 
-    frame = ns.Compat.CreatePanelFrame("VendorPlannerChangelogFrame", "VendorPlanner - What's New")
+    frame = ns.Compat.CreatePanelFrame("BagPlannerChangelogFrame", "BagPlanner - What's New")
     local top = frame.insetTop + 10 -- content starts this far below the frame's top
     frame:Hide()
     frame:SetFrameStrata("HIGH")
@@ -366,7 +366,7 @@ local function CreateWindow()
         SavePosition()
     end)
 
-    tinsert(UISpecialFrames, "VendorPlannerChangelogFrame") -- Escape closes it
+    tinsert(UISpecialFrames, "BagPlannerChangelogFrame") -- Escape closes it
     RestorePosition()
     BuildVersionList()
 
@@ -407,10 +407,10 @@ ns.RegisterEvent("PLAYER_LOGIN", function()
 
     C_Timer.After(3, function()
         if db.showWhatsNew then
-            ns.Print(("Updated to %s. Here's what's new (reopen any time with /vplan changelog)."):format(version))
+            ns.Print(("Updated to %s. Here's what's new (reopen any time with /bplan changelog)."):format(version))
             ns.ShowChangelog()
         else
-            ns.Print(("Updated to %s. Type /vplan changelog to see what's new."):format(version))
+            ns.Print(("Updated to %s. Type /bplan changelog to see what's new."):format(version))
         end
     end)
 end)

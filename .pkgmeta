@@ -1,4 +1,9 @@
-package-as: VendorPlanner
+package-as: BagPlanner
+
+# Renamed from VendorPlanner: ship the saved-data stub as its own top-level "VendorPlanner" folder
+# (keeps old marks/settings loadable for the import, and replaces the old addon on update).
+move-folders:
+  BagPlanner/Legacy/VendorPlanner: VendorPlanner
 
 manual-changelog:
   filename: CHANGELOG.md

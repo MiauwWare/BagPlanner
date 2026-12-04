@@ -1,4 +1,4 @@
-# VendorPlanner
+# BagPlanner
 
 Plan your vendor trip ahead of time. Hover an item in your bags, press a key, and that exact item
 is sold automatically the next time you open a vendor.
@@ -7,6 +7,10 @@ Enchanters can plan their disenchanting the same way: mark items with a second k
 vendoring or disenchanting earns more, and disenchant everything marked one click at a time.
 
 Works on **WoW Forever** and **Retail** (same download).
+
+**Formerly VendorPlanner.** Updating keeps your marks and settings: BagPlanner takes them over by itself.
+The small *VendorPlanner (now BagPlanner)* entry in your AddOns list holds the old data for that; leave it
+enabled. `/vplan` still works.
 
 *Made with love by Miauwware.*
 
@@ -25,7 +29,7 @@ On by default for characters that know Enchanting (turn it on or off per charact
 1. Hover a weapon or armor piece (green, blue or purple) in your bags and press the disenchant key
    (default **X**). The tooltip shows *Marked for disenchanting*, and the slot gets the Disenchant icon.
    Marking an item for disenchanting removes its mark for sale, and the other way around.
-2. Open the disenchant list: Ctrl-click the minimap button, or type `/vplan disenchant`.
+2. Open the disenchant list: Ctrl-click the minimap button, or type `/bplan disenchant`.
 3. Click **Disenchant next**: the item with the gold bar is disenchanted. Click again for the next one.
    Hover the button to see exactly which item is next.
 
@@ -50,7 +54,7 @@ advice and the list shows `?`.
 - **A stack counts as one item.** You can split 20 cloth into 10 + 10 and mark one stack. Only that stack is sold.
   - If you stack more items *onto* a marked stack, the whole stack is sold.
   - If you drag a marked stack *onto* an unmarked stack, the mark disappears with the merged stack.
-    Use `/vplan prune` to clean up marks like that.
+    Use `/bplan prune` to clean up marks like that.
 - **Marks survive** `/reload`, logging out and restarting the game. They are stored per character.
 - **One time only.** After a marked item is sold, it is forgotten. Buying it back or getting another
   copy will not sell it again.
@@ -65,7 +69,7 @@ advice and the list shows `?`.
 
 ## Settings
 
-Esc → Options → AddOns → **VendorPlanner**, or type `/vplan`. Every option also shows up in the
+Esc → Options → AddOns → **BagPlanner**, or type `/bplan`. Every option also shows up in the
 Options search box.
 
 - Mark-for-sale keybind. Left-click the button, then press a key; Alt / Ctrl / Shift combinations work.
@@ -80,28 +84,30 @@ Options search box.
   tooltip advice
 
 In Baganator you can move or hide the icons under its icon-corner settings
-(the entries are called *VendorPlanner: marked for sale* and *VendorPlanner: marked for disenchanting*).
+(the entries are called *BagPlanner: marked for sale* and *BagPlanner: marked for disenchanting*).
 
 ## Commands
 
 | Command | Effect |
 |---|---|
-| `/vplan` | Open settings |
-| `/vplan window` | Open the sell list window (or left-click the minimap button) |
-| `/vplan disenchant` | Open the disenchant list window (or Ctrl-click the minimap button) |
-| `/vplan changelog` | Show what's new in this and earlier versions (or Shift-click the minimap button) |
-| `/vplan list` | List marked items (for sale and for disenchanting) in chat |
-| `/vplan sell` | Sell marked items now (at a vendor). Useful when auto-sell is off. |
-| `/vplan prune` | Remove marks for items you no longer have. Open your bank first, or use `/vplan prune force`. |
-| `/vplan clear` | Unmark everything (for sale and for disenchanting) |
+| `/bplan` | Open settings |
+| `/bplan window` | Open the sell list window (or left-click the minimap button) |
+| `/bplan disenchant` | Open the disenchant list window (or Ctrl-click the minimap button) |
+| `/bplan changelog` | Show what's new in this and earlier versions (or Shift-click the minimap button) |
+| `/bplan list` | List marked items (for sale and for disenchanting) in chat |
+| `/bplan sell` | Sell marked items now (at a vendor). Useful when auto-sell is off. |
+| `/bplan prune` | Remove marks for items you no longer have. Open your bank first, or use `/bplan prune force`. |
+| `/bplan clear` | Unmark everything (for sale and for disenchanting) |
+
+`/bagplanner` works too, and so do the old `/vplan` and `/vendorplanner`.
 
 ## Bugs, feedback and ideas
 
 Found a bug, have feedback, or want a new feature? Open an issue on GitHub:
 
-- [Report a bug](https://github.com/MiauwWare/VendorPlanner/issues/new?template=bug_report.yml)
-- [Request a feature](https://github.com/MiauwWare/VendorPlanner/issues/new?template=feature_request.yml)
-- [Give feedback](https://github.com/MiauwWare/VendorPlanner/issues/new?template=feedback.yml)
+- [Report a bug](https://github.com/MiauwWare/BagPlanner/issues/new?template=bug_report.yml)
+- [Request a feature](https://github.com/MiauwWare/BagPlanner/issues/new?template=feature_request.yml)
+- [Give feedback](https://github.com/MiauwWare/BagPlanner/issues/new?template=feedback.yml)
 
-Please check the [open issues](https://github.com/MiauwWare/VendorPlanner/issues) first. If your idea is
+Please check the [open issues](https://github.com/MiauwWare/BagPlanner/issues) first. If your idea is
 already there, add a 👍 to it.
