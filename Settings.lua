@@ -1,4 +1,4 @@
--- VendorPlanner: Settings (Esc > Options > AddOns > VendorPlanner)
+-- BagPlanner: Settings (Esc > Options > AddOns > BagPlanner)
 -- Built on Blizzard's vertical settings layout so every option shows up in the
 -- Options search box. Rows are created lazily by Blizzard (only when viewed).
 
@@ -32,17 +32,17 @@ local function WarnIfBound(key)
     if not key or key == "" then return end
     local action = GetBindingAction and GetBindingAction(key)
     if action and action ~= "" then
-        ns.Print(("%s is also bound to '%s'. While you hover a bag item, VendorPlanner takes priority."):format(
+        ns.Print(("%s is also bound to '%s'. While you hover a bag item, BagPlanner takes priority."):format(
             KeyText(key), GetBindingName and GetBindingName(action) or action))
     end
 end
 
 ---------------------------------------------------------------------------
--- Keybind row (mixin for VendorPlannerKeybindRowTemplate)
+-- Keybind row (mixin for BagPlannerKeybindRowTemplate)
 ---------------------------------------------------------------------------
 
-VendorPlannerKeybindRowMixin = {}
-local KeyRow = VendorPlannerKeybindRowMixin
+BagPlannerKeybindRowMixin = {}
+local KeyRow = BagPlannerKeybindRowMixin
 
 local LABEL_INSET = 37
 
@@ -143,8 +143,8 @@ end
 -- Text row (credit)
 ---------------------------------------------------------------------------
 
-VendorPlannerTextRowMixin = {}
-function VendorPlannerTextRowMixin:Init(initializer)
+BagPlannerTextRowMixin = {}
+function BagPlannerTextRowMixin:Init(initializer)
     self.Text:SetText(initializer.data and initializer.data.text or "")
 end
 
@@ -152,8 +152,8 @@ end
 -- Category
 ---------------------------------------------------------------------------
 
-StaticPopupDialogs["VENDORPLANNER_CLEAR_ALL"] = {
-    text = "Unmark all items marked by VendorPlanner (for sale and for disenchanting) on this character?",
+StaticPopupDialogs["BAGPLANNER_CLEAR_ALL"] = {
+    text = "Unmark all items marked by BagPlanner (for sale and for disenchanting) on this character?",
     button1 = YES,
     button2 = NO,
     OnAccept = function() VP:ClearAll() end,
@@ -169,10 +169,10 @@ local function BuildSettings()
         return
     end
     local layout
-    category, layout = Settings.RegisterVerticalLayoutCategory("VendorPlanner")
+    category, layout = Settings.RegisterVerticalLayoutCategory("BagPlanner")
 
     local function Proxy(key, varType, label, onSet)
-        return Settings.RegisterProxySetting(category, "VendorPlanner_" .. key, varType, label, ns.DEFAULTS[key],
+        return Settings.RegisterProxySetting(category, "BagPlanner_" .. key, varType, label, ns.DEFAULTS[key],
             function() return ns.db[key] end,
             function(value)
                 ns.db[key] = value
@@ -194,7 +194,7 @@ local function BuildSettings()
         .. "The key is only taken over while a bag item's tooltip is showing and you are out of combat; "
         .. "the rest of the time it keeps its normal function.")
     keyData.otherKey, keyData.otherName = "deKeybind", "mark for disenchant"
-    layout:AddInitializer(Settings.CreateSettingInitializer("VendorPlannerKeybindRowTemplate", keyData))
+    layout:AddInitializer(Settings.CreateSettingInitializer("BagPlannerKeybindRowTemplate", keyData))
 
     Settings.CreateCheckbox(category,
         Proxy("showHint", Settings.VarType.Boolean, "Show keybind hint on tooltips"),
@@ -214,7 +214,7 @@ local function BuildSettings()
 
     Settings.CreateCheckbox(category,
         Proxy("autoSell", Settings.VarType.Boolean, "Auto-sell marked items at vendors"),
-        "Sell marked items as soon as you open a vendor. When off, type /vplan sell at a vendor.")
+        "Sell marked items as soon as you open a vendor. When off, type /bplan sell at a vendor.")
 
     Settings.CreateCheckbox(category,
         Proxy("announce", Settings.VarType.Boolean, "Chat summary after selling"),
@@ -223,13 +223,13 @@ local function BuildSettings()
     layout:AddInitializer(CreateSettingsButtonInitializer("Sell list window", "Open sell list",
         function() if ns.ToggleSellList then ns.ToggleSellList() end end,
         "Open a window listing every marked item with its vendor value and the total. "
-        .. "Also: left-click the minimap button or type /vplan window.", true))
+        .. "Also: left-click the minimap button or type /bplan window.", true))
 
     layout:AddInitializer(CreateSettingsButtonInitializer("List marked items", "List in chat",
         function() VP:PrintList() end, "Print every marked item to chat.", true))
 
     layout:AddInitializer(CreateSettingsButtonInitializer("Unmark all items", "Unmark all",
-        function() StaticPopup_Show("VENDORPLANNER_CLEAR_ALL") end,
+        function() StaticPopup_Show("BAGPLANNER_CLEAR_ALL") end,
         "Remove every mark on this character, for sale and for disenchanting. Nothing is sold or disenchanted.", true))
 
     -- Disenchanting ---------------------------------------------------------
@@ -237,7 +237,7 @@ local function BuildSettings()
 
     -- Per character, and its default follows the profession (Disenchant.lua). Spells are not
     -- always known yet while the addon loads, so the default is looked up when it is needed.
-    local deEnabled = Settings.RegisterProxySetting(category, "VendorPlanner_disenchant", Settings.VarType.Boolean,
+    local deEnabled = Settings.RegisterProxySetting(category, "BagPlanner_disenchant", Settings.VarType.Boolean,
         "Plan disenchanting (this character)", ns.KnowsDisenchant(),
         ns.IsDisenchantEnabled, ns.SetDisenchantEnabled)
     if type(deEnabled.GetDefaultValue) == "function" then
@@ -260,7 +260,7 @@ local function BuildSettings()
         .. "Like that key, it is only taken over while a bag item's tooltip is showing and you are out of "
         .. "combat, and only while disenchant planning is on.")
     deKeyData.otherKey, deKeyData.otherName = "keybind", "mark for sale"
-    layout:AddInitializer(Settings.CreateSettingInitializer("VendorPlannerKeybindRowTemplate", deKeyData))
+    layout:AddInitializer(Settings.CreateSettingInitializer("BagPlannerKeybindRowTemplate", deKeyData))
 
     Settings.CreateCheckbox(category,
         Proxy("showAdvice", Settings.VarType.Boolean, "Vendor or disenchant advice on tooltips"),
@@ -272,23 +272,23 @@ local function BuildSettings()
     layout:AddInitializer(CreateSettingsButtonInitializer("Disenchant list window", "Open disenchant list",
         function() if ns.ToggleDisenchantList then ns.ToggleDisenchantList() end end,
         "Open a window listing every item marked for disenchanting with its estimated value. Its button "
-        .. "disenchants them one per click. Also: Ctrl-click the minimap button or type /vplan disenchant.", true))
+        .. "disenchants them one per click. Also: Ctrl-click the minimap button or type /bplan disenchant.", true))
 
     -- Updates --------------------------------------------------------------
     layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Updates"))
 
     Settings.CreateCheckbox(category,
         Proxy("showWhatsNew", Settings.VarType.Boolean, "Show what's new after an update"),
-        "Open the What's new window once after VendorPlanner is updated. Off by default: you then get a "
-        .. "single chat line after an update, and /vplan changelog opens the window.")
+        "Open the What's new window once after BagPlanner is updated. Off by default: you then get a "
+        .. "single chat line after an update, and /bplan changelog opens the window.")
 
     layout:AddInitializer(CreateSettingsButtonInitializer("What's new / changelog", "Open changelog",
         function() if ns.ShowChangelog then ns.ShowChangelog() end end,
-        "Show the changes of the latest version and of every earlier version. Also: /vplan changelog, "
+        "Show the changes of the latest version and of every earlier version. Also: /bplan changelog, "
         .. "or Shift-click the minimap button.", true))
 
     -- Credit ------------------------------------------------------------------
-    layout:AddInitializer(Settings.CreateElementInitializer("VendorPlannerTextRowTemplate",
+    layout:AddInitializer(Settings.CreateElementInitializer("BagPlannerTextRowTemplate",
         { text = "|cffff80c0<3|r " .. ns.CREDIT }))
 
     Settings.RegisterAddOnCategory(category)

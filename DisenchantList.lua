@@ -1,4 +1,4 @@
--- VendorPlanner: Disenchant list window
+-- BagPlanner: Disenchant list window
 -- Everything marked for disenchanting, valued at its estimated disenchant value (Auctionator),
 -- drawn by ListWindow.lua. The footer button disenchants the marked items in your bags, one per click.
 --
@@ -307,7 +307,7 @@ local function ButtonOnLeave()
 end
 
 local function CreateButton(frame)
-    button = CreateFrame("Button", "VendorPlannerDisenchantButton", frame,
+    button = CreateFrame("Button", "BagPlannerDisenchantButton", frame,
         "UIPanelButtonTemplate,SecureActionButtonTemplate")
     button:SetHeight(24)
     button:SetPoint("BOTTOMLEFT", 12, 8)
@@ -328,7 +328,7 @@ end
 local function DecorateRow(row, e)
     -- Gold bar + tint on the row the button disenchants next.
     if e.guid == nextGUID then
-        if not row.VendorPlannerNext then
+        if not row.BagPlannerNext then
             local tint = row:CreateTexture(nil, "BACKGROUND", nil, 1)
             tint:SetAllPoints()
             tint:SetColorTexture(1, 0.82, 0, 0.08)
@@ -337,13 +337,13 @@ local function DecorateRow(row, e)
             bar:SetPoint("BOTTOMLEFT")
             bar:SetWidth(3)
             bar:SetColorTexture(1, 0.82, 0, 0.9)
-            row.VendorPlannerNext = { tint, bar }
+            row.BagPlannerNext = { tint, bar }
         end
-        row.VendorPlannerNext[1]:Show()
-        row.VendorPlannerNext[2]:Show()
-    elseif row.VendorPlannerNext then
-        row.VendorPlannerNext[1]:Hide()
-        row.VendorPlannerNext[2]:Hide()
+        row.BagPlannerNext[1]:Show()
+        row.BagPlannerNext[2]:Show()
+    elseif row.BagPlannerNext then
+        row.BagPlannerNext[1]:Hide()
+        row.BagPlannerNext[2]:Hide()
     end
     -- Value color: red = skipped, orange = the vendor pays more than disenchanting, white otherwise.
     if skipped[e.guid] then
@@ -371,11 +371,11 @@ local function TooltipLines(e, tooltip)
 end
 
 window = ns.CreateListWindow({
-    name = "VendorPlannerDisenchantFrame",
+    name = "BagPlannerDisenchantFrame",
     set = DisenchantMarks,
     savedKey = "deListWindow",
     defaultX = 340, -- beside the sell list, not on top of it
-    title = function(n) return ("VendorPlanner - Disenchant List (%d)"):format(n) end,
+    title = function(n) return ("BagPlanner - Disenchant List (%d)"):format(n) end,
     valueOf = function(e)
         e.vendorValue = ns.GetSellPrice(e.link or e.itemID) * e.count
         local de = ns.GetDisenchantValue(e.link)

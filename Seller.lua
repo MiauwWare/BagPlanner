@@ -1,4 +1,4 @@
--- VendorPlanner: Seller
+-- BagPlanner: Seller
 -- Sells marked items (by GUID) while a merchant is open, throttled, and removes
 -- each mark once its item has left the bags. A mark is never left behind for an
 -- item that was sold, so nothing is ever sold "again".
@@ -64,7 +64,7 @@ local function Finish()
         ns.Print(("Sold %d marked item(s) for %s."):format(#s.sold, coins(total)))
     end
     for _, e in ipairs(s.skipped) do
-        ns.Print(("%s has no vendor value; it stays marked. Unmark it or /vplan prune."):format(e.link or "An item"))
+        ns.Print(("%s has no vendor value; it stays marked. Unmark it or /bplan prune."):format(e.link or "An item"))
     end
     for _, e in ipairs(s.blocked) do
         ns.Print(("%s is still %s, so it was not sold automatically (the vendor would ask to confirm). It stays marked: sell it by hand, or it is sold once the timer runs out.")
@@ -140,7 +140,7 @@ local function Step()
     if active == 0 or tick - s.lastProgress >= STALL_TICKS or tick >= MAX_TICKS then Finish() end
 end
 
--- manual = started from /vplan sell (also works with auto-sell disabled)
+-- manual = started from /bplan sell (also works with auto-sell disabled)
 function Seller:Start(manual)
     if session or not merchantOpen or not VP:HasMarks() then
         if manual and not VP:HasMarks() then ns.Print("No items are marked for sale.") end

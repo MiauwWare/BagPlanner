@@ -1,4 +1,4 @@
--- VendorPlanner: Core
+-- BagPlanner: Core
 -- Saved data, item-instance identity (GUID) helpers, and the mark/unmark API.
 -- See CLAUDE.md for the design rules this file must keep.
 
@@ -6,7 +6,7 @@ local ADDON, ns = ...
 
 local VP = {}
 ns.VP = VP
-_G.VendorPlanner = VP -- public handle (debugging / other addons)
+_G.BagPlanner = VP -- public handle (debugging / other addons)
 
 ns.CREDIT = "Made with love by Miauwware"
 
@@ -51,7 +51,7 @@ local pairs = pairs
 ---------------------------------------------------------------------------
 
 function ns.Print(msg)
-    DEFAULT_CHAT_FRAME:AddMessage("|cff33ff99VendorPlanner|r: " .. tostring(msg))
+    DEFAULT_CHAT_FRAME:AddMessage("|cff33ff99BagPlanner|r: " .. tostring(msg))
 end
 
 local function ApplyDefaults(target, defaults)
@@ -369,23 +369,100 @@ events:SetScript("OnEvent", function(_, event, ...)
     for i = 1, #list do list[i](event, ...) end
 end)
 
+---------------------------------------------------------------------------
+-- Renamed from VendorPlanner
+---------------------------------------------------------------------------
+-- WoW keeps saved variables per addon folder, so BagPlanner can't see VendorPlanner's files. The
+-- download therefore also ships a "VendorPlanner" stub folder (Legacy/VendorPlanner, moved to the top
+-- level by .pkgmeta): no code, it only keeps loading the old saved variables, before us (OptionalDeps).
+-- Installing it also replaces the old addon's TOC, so the old code can't run any more.
+-- The old data is taken over once (per account, and per character at each character's first login),
+-- then emptied, so the stub's files shrink to nothing.
+
+local OLD_NAME = "VendorPlanner"
+local GetAddOnMetadata = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+local IsAddOnLoaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
+local DisableAddOn = (C_AddOns and C_AddOns.DisableAddOn) or DisableAddOn
+
+-- Adds the old marks this character's data doesn't have yet. Needed when BagPlanner already ran once
+-- without the stub (disabled or missing), so new data exists next to the old. Marks are keyed by GUID,
+-- so nothing clashes; an item already marked in either set keeps its current mark.
+local function MergeOldMarks(into, from)
+    for _, field in ipairs({ "marks", "deMarks" }) do
+        if type(from[field]) == "table" then
+            if type(into[field]) ~= "table" then into[field] = {} end
+            for guid, entry in pairs(from[field]) do
+                local marks, deMarks = into.marks, into.deMarks
+                if not ((marks and marks[guid]) or (deMarks and deMarks[guid])) then
+                    into[field][guid] = entry
+                end
+            end
+        end
+    end
+end
+
+local function ImportOldName()
+    local oldDB, oldCharDB = VendorPlannerDB, VendorPlannerCharDB
+    VendorPlannerDB, VendorPlannerCharDB = nil, nil -- written back empty at logout
+    if type(oldDB) == "table" and BagPlannerDB == nil then
+        BagPlannerDB = oldDB
+        ns.importedOldName = true
+    end
+    -- (Old account settings next to existing BagPlanner ones are dropped: the current ones are newer.)
+    if type(oldCharDB) == "table" then
+        if BagPlannerCharDB == nil then
+            BagPlannerCharDB = oldCharDB
+        elseif type(BagPlannerCharDB) == "table" then
+            MergeOldMarks(BagPlannerCharDB, oldCharDB)
+        end
+    end
+end
+
+-- The old, full addon still loaded next to us (a manual install that kept its folder): everything ran
+-- twice this session. Turn it off for THIS character only. The enabled state is stored per folder name,
+-- so turning it off for everyone would also switch off the stub later, and the other characters'
+-- marks (in their own VendorPlanner files) would never come over. Each character imports, then turns
+-- the old addon off for itself, at its first login.
+local function DisableOldAddon()
+    if not (DisableAddOn and IsAddOnLoaded and IsAddOnLoaded(OLD_NAME) and GetAddOnMetadata)
+        or GetAddOnMetadata(OLD_NAME, "X-BagPlanner-Stub") then
+        return false
+    end
+    local character = UnitName("player")
+    if not character then return false end
+    DisableAddOn(OLD_NAME, character)
+    return true
+end
+
+ns.RegisterEvent("PLAYER_LOGIN", function()
+    if DisableOldAddon() then
+        ns.Print("The old VendorPlanner addon is still installed next to BagPlanner, so everything ran "
+            .. "twice this session. It is now turned off for this character: type /reload. (Installing the "
+            .. "complete BagPlanner download replaces it with a small helper that keeps your old data.)")
+    elseif ns.importedOldName then
+        ns.Print("VendorPlanner is now called BagPlanner. Your marks and settings came along; /bplan opens "
+            .. "the settings (/vplan still works).")
+    end
+end)
+
 ns.RegisterEvent("ADDON_LOADED", function(_, name)
     if name ~= ADDON then return end
     events:UnregisterEvent("ADDON_LOADED")
-    ns.isNewInstall = VendorPlannerDB == nil -- no "what's new" on a first install
-    VendorPlannerDB = ApplyDefaults(VendorPlannerDB or {}, ns.DEFAULTS)
+    ImportOldName()
+    ns.isNewInstall = BagPlannerDB == nil -- no "what's new" on a first install
+    BagPlannerDB = ApplyDefaults(BagPlannerDB or {}, ns.DEFAULTS)
     -- One-time: move pre-release installs off the old default (ALT-J) and off mouse buttons, which
     -- cannot work over bag slots.
-    if not VendorPlannerDB.keyMigrated then
-        local key = VendorPlannerDB.keybind
-        if key == "ALT-J" or (key and key:find("BUTTON%d")) then VendorPlannerDB.keybind = ns.DEFAULTS.keybind end
-        VendorPlannerDB.keyMigrated = true
+    if not BagPlannerDB.keyMigrated then
+        local key = BagPlannerDB.keybind
+        if key == "ALT-J" or (key and key:find("BUTTON%d")) then BagPlannerDB.keybind = ns.DEFAULTS.keybind end
+        BagPlannerDB.keyMigrated = true
     end
     -- Installs from before disenchant planning may have chosen X as their sale key: no default then.
-    if VendorPlannerDB.deKeybind == VendorPlannerDB.keybind then VendorPlannerDB.deKeybind = "" end
-    VendorPlannerCharDB = ApplyDefaults(VendorPlannerCharDB or {}, ns.CHAR_DEFAULTS)
-    ns.db = VendorPlannerDB
-    ns.char = VendorPlannerCharDB
+    if BagPlannerDB.deKeybind == BagPlannerDB.keybind then BagPlannerDB.deKeybind = "" end
+    BagPlannerCharDB = ApplyDefaults(BagPlannerCharDB or {}, ns.CHAR_DEFAULTS)
+    ns.db = BagPlannerDB
+    ns.char = BagPlannerCharDB
     for i = 1, #allSets do allSets[i]:Attach(ns.char) end
     if ns.OnLoaded then ns.OnLoaded() end
     ns.FireMarksChanged()
@@ -415,7 +492,7 @@ function ns.RunCommand(msg)
         else ns.Print("Open a vendor first.") end
     elseif cmd == "prune" or cmd == "prune force" then
         if not ns.bankOpen and cmd ~= "prune force" then
-            ns.Print("Open your bank first so marks on banked items are kept, or use '/vplan prune force'.")
+            ns.Print("Open your bank first so marks on banked items are kept, or use '/bplan prune force'.")
             return
         end
         local removed = VP:Prune()
@@ -425,11 +502,13 @@ function ns.RunCommand(msg)
         VP:ClearAll()
         ns.Print("All marks cleared.")
     else
-        ns.Print("Commands: /vplan [config] | window | disenchant | changelog | list | sell | prune | clear")
+        ns.Print("Commands: /bplan [config] | window | disenchant | changelog | list | sell | prune | clear")
         ns.Print(("Running on WoW %s (interface %d)."):format(ns.Compat.flavor, ns.Compat.interface))
     end
 end
 
-SLASH_VENDORPLANNER1 = "/vendorplanner"
-SLASH_VENDORPLANNER2 = "/vplan"
-SlashCmdList.VENDORPLANNER = ns.RunCommand
+SLASH_BAGPLANNER1 = "/bagplanner"
+SLASH_BAGPLANNER2 = "/bplan"
+SLASH_BAGPLANNER3 = "/vplan"         -- the addon's old name (VendorPlanner): kept for old habits
+SLASH_BAGPLANNER4 = "/vendorplanner"
+SlashCmdList.BAGPLANNER = ns.RunCommand
