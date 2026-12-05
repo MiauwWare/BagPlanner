@@ -26,24 +26,69 @@ local function KeyText(key)
 end
 
 -- The bag tooltip refreshes several times a second while hovered: keep the last answer for a moment.
-local adviceGUID, adviceAt, adviceBest, adviceDE, adviceVendor
+local cacheGUID, cacheAt, adviceBest, adviceDE, adviceVendor, breakdown, breakdownTotal
 
-local function AddAdvice(tooltip, guid, info)
+local GetItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+local GetItemQualityByID = C_Item and C_Item.GetItemQualityByID
+local GetItemIconByID = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
+local RequestLoadItemDataByID = C_Item and C_Item.RequestLoadItemDataByID
+local EXPECTED_COLOR = { 0.25, 1, 0.25 }
+
+local function RefreshCache(guid, info)
     local now = GetTime()
-    if guid ~= adviceGUID or now - adviceAt > ADVICE_TTL then
-        adviceGUID, adviceAt = guid, now
-        adviceBest, adviceDE, adviceVendor = ns.GetAdvice(info.hyperlink, info.stackCount, info.quality)
+    if guid == cacheGUID and now - cacheAt <= ADVICE_TTL then return end
+    cacheGUID, cacheAt = guid, now
+    adviceBest, adviceDE, adviceVendor = ns.GetAdvice(info.hyperlink, info.stackCount, info.quality)
+    breakdown = ns.GetDisenchantBreakdown(info.hyperlink, info.quality)
+    breakdownTotal = breakdown and ns.GetDisenchantValue(info.hyperlink)
+end
+
+-- 75 -> "75%", 7.3333 -> "7.3%", 99.5 -> "99.5%"
+local function Percent(chance)
+    return (("%.1f"):format(chance):gsub("%.0$", "")) .. "%"
+end
+
+-- A material's name in its quality color, with its icon. Names of items the client has not seen
+-- yet arrive a moment later (the tooltip refreshes by itself).
+local function MaterialText(itemID)
+    local name, _, quality = GetItemInfo(itemID)
+    if not name then
+        if RequestLoadItemDataByID then RequestLoadItemDataByID(itemID) end
+        local names = Auctionator and Auctionator.Constants and Auctionator.Constants.DisenchantingItemName
+        name = type(names) == "table" and names[itemID] or ("item:" .. itemID)
+        quality = GetItemQualityByID and GetItemQualityByID(itemID)
     end
-    if not adviceBest then return false end
+    local color = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
+    local icon = GetItemIconByID and GetItemIconByID(itemID)
+    return (icon and ("|T" .. icon .. ":0|t ") or "") .. (color and color.hex or "|cffffffff") .. name .. "|r"
+end
+
+-- The materials, one line each:  [icon] Dream Dust        2-5x  75%   35s 20c
+-- (quantity range, chance it drops at all, its share of the expected value), then the expected value.
+local function AddBreakdown(tooltip)
+    tooltip:AddLine(" ")
+    tooltip:AddLine("Disenchants into", 0.6, 0.6, 0.6)
+    for _, d in ipairs(breakdown) do
+        local amount = d.min == d.max and (d.min .. "x") or (d.min .. "-" .. d.max .. "x")
+        local value = d.value and CoinText(d.value) or "|cff808080?|r"
+        tooltip:AddDoubleLine(MaterialText(d.itemID),
+            ("|cffd0d0d0%s|r  |cffffffff%s|r   %s"):format(amount, Percent(d.chance), value),
+            1, 1, 1, 1, 1, 1)
+    end
+    tooltip:AddDoubleLine("Expected disenchant value", breakdownTotal and CoinText(breakdownTotal) or "|cff808080unknown|r",
+        EXPECTED_COLOR[1], EXPECTED_COLOR[2], EXPECTED_COLOR[3], 1, 1, 1)
+end
+
+local function AddAdvice(tooltip, compact)
     local vendorText = adviceVendor > 0 and CoinText(adviceVendor) or "no vendor value"
     if adviceBest == "disenchant" then
-        tooltip:AddDoubleLine("Best: " .. DE_COLOR .. "Disenchant|r",
-            "~" .. CoinText(adviceDE) .. "  |cff999999(vendor " .. vendorText .. ")|r", 1, 1, 1, 1, 1, 1)
+        tooltip:AddDoubleLine("Best: " .. DE_COLOR .. "Disenchant|r", compact
+            and ("|cff999999vendor " .. vendorText .. "|r")
+            or ("~" .. CoinText(adviceDE) .. "  |cff999999(vendor " .. vendorText .. ")|r"), 1, 1, 1, 1, 1, 1)
     else
-        tooltip:AddDoubleLine("Best: |cffffd200Vendor|r",
-            vendorText .. "  |cff999999(disenchant ~" .. CoinText(adviceDE) .. ")|r", 1, 1, 1, 1, 1, 1)
+        tooltip:AddDoubleLine("Best: |cffffd200Vendor|r", compact and vendorText
+            or (vendorText .. "  |cff999999(disenchant ~" .. CoinText(adviceDE) .. ")|r"), 1, 1, 1, 1, 1, 1)
     end
-    return true
 end
 
 function ns.DecorateTooltip(tooltip, guid, bag, slot)
@@ -78,7 +123,14 @@ function ns.DecorateTooltip(tooltip, guid, bag, slot)
         end
     end
 
-    if deOn and db.showAdvice and info and AddAdvice(tooltip, guid, info) then added = true end
+    if deOn and info and (db.showAdvice or db.showBreakdown)
+        and ns.IsDisenchantableLink(info.hyperlink, info.quality) then
+        RefreshCache(guid, info)
+        local showBreakdown = db.showBreakdown and breakdown ~= nil
+        if showBreakdown then AddBreakdown(tooltip) end
+        if db.showAdvice and adviceBest then AddAdvice(tooltip, showBreakdown) end
+        added = added or showBreakdown or (db.showAdvice and adviceBest ~= nil)
+    end
     if added then tooltip:Show() end
 end
 

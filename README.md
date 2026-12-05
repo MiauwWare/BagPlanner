@@ -10,7 +10,7 @@ Works on **WoW Forever** and **Retail** (same download).
 
 **Formerly VendorPlanner.** Updating keeps your marks and settings: BagPlanner takes them over by itself.
 The small *VendorPlanner (now BagPlanner)* entry in your AddOns list holds the old data for that; leave it
-enabled. `/vplan` still works.
+enabled. The slash command is now `/bplan`.
 
 *Made with love by Miauwware.*
 
@@ -29,22 +29,26 @@ On by default for characters that know Enchanting (turn it on or off per charact
 1. Hover a weapon or armor piece (green, blue or purple) in your bags and press the disenchant key
    (default **X**). The tooltip shows *Marked for disenchanting*, and the slot gets the Disenchant icon.
    Marking an item for disenchanting removes its mark for sale, and the other way around.
-2. Open the disenchant list: Ctrl-click the minimap button, or type `/bplan disenchant`.
+2. Open the **Disenchanting** tab of the BagPlanner window: Ctrl-click the minimap button, or type
+   `/bplan disenchant`.
 3. Click **Disenchant next**: the item with the gold bar is disenchanted. Click again for the next one.
    Hover the button to see exactly which item is next.
 
-**Vendor or disenchant?** Disenchantable items in your bags get a tooltip line saying which earns more:
-*Best: Disenchant ~1g 20s (vendor 35s)*. In the disenchant list, a value shown in orange means a vendor
-pays more for that item. Disenchant values are [Auctionator](https://www.curseforge.com/wow/addons/auctionator)'s
+**What does it disenchant into?** The tooltip of a disenchantable item in your bags lists each material it
+can give, how many (*2-5x*), the chance of getting it (*75%*) and what it adds to the value on average, then
+the *Expected disenchant value*.
+
+**Vendor or disenchant?** Below that, a line says which earns more: *Best: Disenchant (vendor 35s)*. On the
+Disenchanting tab, a value shown in orange means a vendor pays more for that item. Disenchant values are [Auctionator](https://www.curseforge.com/wow/addons/auctionator)'s
 estimate from its latest auction house scan; without Auctionator, or before your first scan, there is no
 advice and the list shows `?`.
 
 - Only items you marked are ever disenchanted, one per click. The button checks the item again right
   before each cast.
 - An item that can't be disenchanted, or needs a higher Enchanting skill, is skipped with a chat note. It stays
-  marked; reopen the list to try it again, or right-click it to remove it.
-- The disenchant list can't stay open in combat (casting from it is a protected action). It closes when
-  combat starts and comes back afterwards.
+  marked; reopen the tab to try it again, or right-click it to remove it.
+- Once you have used the Disenchanting tab, the BagPlanner window can't stay open in combat (casting from
+  it is a protected action). It closes when combat starts and comes back afterwards.
 - The disenchant key is X rather than D, because D is a movement key.
 
 ## Behavior
@@ -91,15 +95,16 @@ In Baganator you can move or hide the icons under its icon-corner settings
 | Command | Effect |
 |---|---|
 | `/bplan` | Open settings |
-| `/bplan window` | Open the sell list window (or left-click the minimap button) |
-| `/bplan disenchant` | Open the disenchant list window (or Ctrl-click the minimap button) |
+| `/bplan window` | Open the BagPlanner window on the tab you used last (or left-click the minimap button) |
+| `/bplan vendor` | Open the BagPlanner window on its Vendoring tab |
+| `/bplan disenchant` | Open the BagPlanner window on its Disenchanting tab (or Ctrl-click the minimap button) |
 | `/bplan changelog` | Show what's new in this and earlier versions (or Shift-click the minimap button) |
 | `/bplan list` | List marked items (for sale and for disenchanting) in chat |
 | `/bplan sell` | Sell marked items now (at a vendor). Useful when auto-sell is off. |
 | `/bplan prune` | Remove marks for items you no longer have. Open your bank first, or use `/bplan prune force`. |
 | `/bplan clear` | Unmark everything (for sale and for disenchanting) |
 
-`/bagplanner` works too, and so do the old `/vplan` and `/vendorplanner`.
+`/bagplanner` works too.
 
 ## Bugs, feedback and ideas
 
