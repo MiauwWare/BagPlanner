@@ -23,10 +23,11 @@ ns.DEFAULTS = {
     showOverlay = true, -- coin / disenchant icon on marked bag slots
     showHint = false,   -- "press <key> to mark" line on unmarked bag tooltips
     showAdvice = true,  -- "Best: vendor / disenchant" line on disenchantable bag items (needs Auctionator)
-    showMinimap = true, -- minimap button (left-click: sell list, right-click: settings)
+    showBreakdown = true, -- what a disenchantable bag item disenchants into, with chances and values
+    showMinimap = true, -- minimap button (left-click: list window, right-click: settings)
     minimapAngle = 225, -- degrees around the minimap
-    listWindow = {},    -- sell list window: point, relPoint, x, y, height
-    deListWindow = {},  -- disenchant list window: point, relPoint, x, y, height
+    listWindow = {},    -- list window: point, relPoint, x, y, height
+    listTab = "sell",   -- list window tab last shown: "sell" or "disenchant"
     showWhatsNew = false,   -- opt-in: open the What's new window once after an update (else a chat line)
     changelogWindow = {},   -- What's new window: point, relPoint, x, y, height
     -- lastSeenVersion (no default): the addon version the player last logged in with
@@ -441,7 +442,7 @@ ns.RegisterEvent("PLAYER_LOGIN", function()
             .. "complete BagPlanner download replaces it with a small helper that keeps your old data.)")
     elseif ns.importedOldName then
         ns.Print("VendorPlanner is now called BagPlanner. Your marks and settings came along; /bplan opens "
-            .. "the settings (/vplan still works).")
+            .. "the settings.")
     end
 end)
 
@@ -453,6 +454,7 @@ ns.RegisterEvent("ADDON_LOADED", function(_, name)
     BagPlannerDB = ApplyDefaults(BagPlannerDB or {}, ns.DEFAULTS)
     -- One-time: move pre-release installs off the old default (ALT-J) and off mouse buttons, which
     -- cannot work over bag slots.
+    BagPlannerDB.deListWindow = nil -- the disenchant list became a tab of the list window
     if not BagPlannerDB.keyMigrated then
         local key = BagPlannerDB.keybind
         if key == "ALT-J" or (key and key:find("BUTTON%d")) then BagPlannerDB.keybind = ns.DEFAULTS.keybind end
@@ -482,6 +484,8 @@ function ns.RunCommand(msg)
     elseif cmd == "list" then
         VP:PrintList()
     elseif cmd == "window" or cmd == "show" then
+        if ns.ToggleListWindow then ns.ToggleListWindow() end
+    elseif cmd == "vendor" or cmd == "selllist" then
         if ns.ToggleSellList then ns.ToggleSellList() end
     elseif cmd == "de" or cmd == "disenchant" then
         if ns.ToggleDisenchantList then ns.ToggleDisenchantList() end
@@ -509,6 +513,4 @@ end
 
 SLASH_BAGPLANNER1 = "/bagplanner"
 SLASH_BAGPLANNER2 = "/bplan"
-SLASH_BAGPLANNER3 = "/vplan"         -- the addon's old name (VendorPlanner): kept for old habits
-SLASH_BAGPLANNER4 = "/vendorplanner"
 SlashCmdList.BAGPLANNER = ns.RunCommand
