@@ -1,5 +1,11 @@
 # BagPlanner
 
+## Unreleased
+
+### Improved
+
+- **Quest rewards** now show the disenchant breakdown and the vendor-or-disenchant advice too, in the quest giver window and in your quest log, so you can see which reward is worth more before you pick one.
+
 ## v1.3.0 (2026-12-05)
 
 **VendorPlanner is now BagPlanner**, since it plans more than vendor trips. Your marks and settings come along by themselves. The slash command is now `/bplan` (or `/bagplanner`); `/vplan` is gone. A small *VendorPlanner (now BagPlanner)* entry stays in your AddOns list to keep the old data loadable: leave it enabled.
