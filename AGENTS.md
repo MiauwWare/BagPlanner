@@ -51,7 +51,8 @@ still be on VendorPlanner data:
   disable would also switch off the stub later and the other characters' data would never be imported.
 - **The stub's `## Interface` line must equal `BagPlanner.toc`'s** (an out-of-date stub isn't loaded and
   the import silently stops). `release.yml` fails the release otherwise.
-- Kept on purpose: slash aliases `/vplan` and `/vendorplanner`; Baganator widget **IDs**
+- The old slash commands `/vplan` and `/vendorplanner` were removed on purpose (only `/bplan`, `/bagplanner`).
+- Kept on purpose: Baganator widget **IDs**
   `vendorplanner_marked` / `vendorplanner_disenchant` (Baganator saves corner settings by ID; only the
   labels say BagPlanner). The GitHub repo is `MiauwWare/BagPlanner` (renamed; old URLs redirect).
 - Released changelog entries keep the old name (history). Dev testing of the import: make
@@ -88,8 +89,13 @@ still be on VendorPlanner data:
 11. **Vendor or disenchant advice**: a tooltip line on disenchantable bag items ("Best: Disenchant ~X (vendor Y)")
     from `Auctionator.API.v1.GetDisenchantPriceByItemLink` vs the vendor price; a tie goes to the vendor.
     No Auctionator / no scan = no advice, `?` in the list. Setting `showAdvice`.
-12. **Disenchant list window** (like the sell list) with a button that disenchants the marked items in the
+12. **Disenchanting tab** of the list window with a button that disenchants the marked items in the
     bags **one per click** and shows which item is next (gold bar on its row; the button's tooltip is that item).
+13. **One list window, a tab per mark set**: Vendoring and Disenchanting (hidden while disenchant planning is
+    off and nothing is marked for it), with counts on the tabs; the last tab is remembered (`db.listTab`).
+14. **Disenchant breakdown** on disenchantable bag item tooltips (setting `showBreakdown`): each material with
+    its quantity range (`2-5x`), chance (`75%`) and its share of the expected value, then "Expected disenchant
+    value" (the Auctionator API total). Like the user's reference screenshot.
 
 ## Core design decisions
 
@@ -125,9 +131,10 @@ still be on VendorPlanner data:
 - **Disenchant safety** (`DisenchantList.lua`): casting is protected, so the button is our own
   `SecureActionButtonTemplate` (`type=spell`, `spell`=Disenchant name, `target-bag`/`target-slot`; the
   pattern EllesmereUIBags uses on Forever). Rules:
-  - Attributes are set **only out of combat**. The window then holds a protected child, so it can only be
-    shown/hidden out of combat: `PLAYER_REGEN_DISABLED` disarms + hides it (reopens after combat); opening it
-    in combat is refused (it opens when combat ends).
+  - Attributes are set **only out of combat**. Once the button exists (first time the Disenchanting tab shows)
+    the whole list window holds a protected child, so it can only be shown/hidden out of combat:
+    `PLAYER_REGEN_DISABLED` disarms + hides it (reopens after combat); opening it in combat waits for combat
+    to end. Before that (e.g. non-enchanters) the window works in combat. Leaving the tab disarms + hides the button.
   - The button only ever targets a carried-bag slot holding a disenchant-marked GUID, and **PreClick re-checks**
     it (same GUID in that slot, still marked, not locked, not casting, no spell cursor up); on any doubt it
     clears the attributes so the click does nothing. **Never relax this**: a wrong target destroys an item.
@@ -157,10 +164,10 @@ still be on VendorPlanner data:
 ## Performance rules
 
 - Zero work while idle: no OnUpdate, no BAG_UPDATE listeners, no tickers outside a sale. (Exceptions that
-  only run while the user interacts: minimap button OnUpdate while dragging; the list windows listen to
+  only run while the user interacts: minimap button OnUpdate while dragging; the list window listens to
   `BAG_UPDATE_DELAYED`/`GET_ITEM_INFO_RECEIVED` only while shown; the disenchant watcher listens to
   `UNIT_SPELLCAST_*`/`UI_ERROR_MESSAGE`/`CURRENT_SPELL_CAST_CHANGED` only while a cast is pending or, after a
-  click, while the disenchant list is shown.)
+  click, while the Disenchanting tab is shown.)
 - The tooltip advice is cached per hovered GUID for 2s (bag tooltips refresh several times a second).
 - `ns.FireMarksChanged` is coalesced to one call on the next frame (keypress / selling many items = one refresh).
 - Baganator refreshes are requested with `{ RefreshReason.ItemWidgets }` only. The default reasons include
@@ -182,16 +189,16 @@ still be on VendorPlanner data:
 |---|---|
 | `Legacy/VendorPlanner/` | Saved-data stub for the old name (see Renamed). Shipped as top-level `VendorPlanner`. |
 | `BagPlanner.toc` | Metadata, SavedVariables, supported clients (`## Interface`), load order (Compat → Core → Disenchant → Visuals → Hover → Seller → ListWindow → SellList → DisenchantList → Minimap → ChangelogData → Changelog → Settings.xml → Settings.lua). |
-| `Compat.lua` | Per-client differences (see Multi-client design), incl. `CreatePanelFrame` (modern `DefaultPanelFlatTemplate` window or classic fallback, used by the sell list and What's new windows). Loaded first; no events, no frames at load. |
+| `Compat.lua` | Per-client differences (see Multi-client design), incl. `CreatePanelFrame` (modern `DefaultPanelFlatTemplate` window or classic fallback, used by the list and What's new windows), `CreateTab`/`SetTabText`/`SetTabSelected`/`TabSpacing` (`PanelTabButtonTemplate` tabs or plain buttons). Loaded first; no events, no frames at load. |
 | `Core.lua` | DB init/defaults, GUID helpers, `MarkSet` + `ns.SellMarks`/`ns.DisenchantMarks`, sale mark API (`VP:Mark/Unmark/Toggle/IsMarked/IsSlotMarked/IndexMarkedInBags`), `VP:FindInBags/Prune/PrintList/ClearAll`, `ns.GetSlotMark`, event bus (`ns.RegisterEvent`), `ns.OnMarksChanged`, slash commands (`ns.RunCommand`). |
-| `Disenchant.lua` | No frames/events: `ns.KnowsDisenchant`, `ns.IsDisenchantEnabled/SetDisenchantEnabled`, `ns.IsDisenchantableLink` (quick) / `ns.CheckDisenchantable` (mark-time validate), Auctionator prices `ns.GetDisenchantValue`, `ns.GetAdvice`. |
-| `Visuals.lua` | Tooltip lines (`ns.DecorateTooltip`: marked line, hint, advice), coin / Disenchant-icon overlay on Blizzard bag buttons, Baganator corner widgets `vendorplanner_marked` + `vendorplanner_disenchant`. |
+| `Disenchant.lua` | No frames/events: `ns.KnowsDisenchant`, `ns.IsDisenchantEnabled/SetDisenchantEnabled`, `ns.IsDisenchantableLink` (quick) / `ns.CheckDisenchantable` (mark-time validate), Auctionator prices `ns.GetDisenchantValue`, `ns.GetAdvice`, `ns.GetDisenchantBreakdown` (reads Auctionator's internal disenchant tables defensively: Classic `Constants.DisenchantingProbability`, Retail `Enchant.DE_TABLE`; any surprise = no breakdown). |
+| `Visuals.lua` | Tooltip lines (`ns.DecorateTooltip`: marked line, hint, disenchant breakdown, advice), coin / Disenchant-icon overlay on Blizzard bag buttons, Baganator corner widgets `vendorplanner_marked` + `vendorplanner_disenchant`. |
 | `Hover.lua` | Hover state, two scoped override bindings (`ns.SyncBinding`; the disenchant one only while planning is on), `ns.ToggleHovered` / `ns.ToggleHoveredDisenchant`. |
 | `Seller.lua` | Merchant session / selling loop (sale marks only). |
-| `ListWindow.lua` | `ns.CreateListWindow(spec)`: the shared list window (rows `Nx [icon][link] value` + total, vertical resize, saved position, right-click unmark, bag events only while shown). Spec fields documented in the file header. |
-| `SellList.lua` | Sell list spec (`ns.ToggleSellList`, `ns.GetSellSummary`), title "BagPlanner - Sell List (N)", `db.listWindow`. |
-| `DisenchantList.lua` | Disenchant list spec (`ns.ToggleDisenchantList`, `ns.GetDisenchantSummary`), `db.deListWindow`, the secure Disenchant button + cast watcher (see Disenchant safety). |
-| `Minimap.lua` | Minimap button (`ns.UpdateMinimapButton`): left = sell list, Ctrl = disenchant list (shown when planning is on), right = settings, Shift = what's new, drag = `db.minimapAngle`. |
+| `ListWindow.lua` | `ns.ListWindow`: the one list window, a tab per mark set (`:AddTab(spec)`, `:Open(key)`, `:Toggle(key)`, `:Summary(key)`). Rows `Nx [icon][link] value` + total, vertical resize, saved position (`db.listWindow`, `db.listTab`), right-click unmark, bag events only while shown, combat rule for secure tabs. Tab spec fields documented in the file header. |
+| `SellList.lua` | Vendoring tab spec (`ns.ToggleSellList`, `ns.ToggleListWindow`, `ns.GetSellSummary`). |
+| `DisenchantList.lua` | Disenchanting tab spec (`ns.ToggleDisenchantList`, `ns.GetDisenchantSummary`), the secure Disenchant button (built the first time the tab shows) + cast watcher (see Disenchant safety). |
+| `Minimap.lua` | Minimap button (`ns.UpdateMinimapButton`): left = list window (last tab), Ctrl = Disenchanting tab (shown when planning is on), right = settings, Shift = what's new, drag = `db.minimapAngle`. |
 | `ChangelogData.lua` | **GENERATED** from `CHANGELOG.md` by `tools/make_changelog.py`. Never edit by hand. |
 | `Changelog.lua` | What's new window (`ns.ShowChangelog/ToggleChangelog`): version list left, notes right; after an update: one chat line, or the window if the user opted in (`showWhatsNew`, default **off** by user choice; `db.lastSeenVersion`). |
 | `Settings.xml` / `Settings.lua` | Row templates + mixins, settings category, `ns.OpenSettings`. |
@@ -208,8 +215,8 @@ Shared state lives on the addon namespace `ns`; `_G.BagPlanner` exposes the `VP`
 
 ## Saved data
 
-- `BagPlannerDB` (account): `keybind` (string, `""` = disabled), `deKeybind`, `autoSell`, `announce`, `showOverlay`, `showHint`, `showAdvice`, `showMinimap`, `showWhatsNew`;
-  UI state (no settings row): `minimapAngle`, `listWindow`, `deListWindow`, `changelogWindow`, `lastSeenVersion`.
+- `BagPlannerDB` (account): `keybind` (string, `""` = disabled), `deKeybind`, `autoSell`, `announce`, `showOverlay`, `showHint`, `showAdvice`, `showBreakdown`, `showMinimap`, `showWhatsNew`;
+  UI state (no settings row): `minimapAngle`, `listWindow`, `listTab`, `changelogWindow`, `lastSeenVersion`.
 - `BagPlannerCharDB` (per character): `marks[guid]` (for sale) and `deMarks[guid]` (for disenchanting), both
   `{ itemID, link, count, markedAt }`; `disenchant` (nil = automatic, see requirement 9).
   `link`/`count` are display-only (refreshed when listing/selling); the GUID key is the source of truth.
@@ -217,7 +224,7 @@ Shared state lives on the addon namespace `ns`; `_G.BagPlanner` exposes the `VP`
 
 ## Slash commands
 
-`/bplan` or `/bagplanner` (old names `/vplan`, `/vendorplanner` still work) → settings · `window` (sell list) · `disenchant`/`de` (disenchant list) · `changelog` (what's new) · `list` (both sets) · `sell` (at vendor) · `prune` (both sets; needs bank open, or `prune force`) · `clear` (both sets).
+`/bplan` or `/bagplanner` → settings · `window` (list window, last tab) · `vendor` (Vendoring tab) · `disenchant`/`de` (Disenchanting tab) · `changelog` (what's new) · `list` (both sets) · `sell` (at vendor) · `prune` (both sets; needs bank open, or `prune force`) · `clear` (both sets).
 
 ## Releasing (CurseForge)
 
@@ -254,6 +261,6 @@ renders the selected version from pooled font strings.
   mark one of two identical items, `/reload` then vendor, buy back a sold item (must not be re-sold), enter
   combat while hovering (binding must release), open settings and type normally (no key swallowing), search
   "sell"/"keybind" in Options. Disenchanting (enchanter + Auctionator): advice line on a green, `X` marks
-  (icon, sale mark swapped), disenchant list button disenchants one per click and drops the mark, an item
+  (icon, sale mark swapped), Disenchanting tab button disenchants one per click and drops the mark, an item
   needing more skill is skipped with a note, sort bags while the list is open (button re-targets), enter
   combat with the list open (closes, reopens), non-enchanter: no DE key/advice unless ticked.
