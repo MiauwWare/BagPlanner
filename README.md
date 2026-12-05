@@ -83,7 +83,7 @@ Options search box.
 - Coin / disenchant icon on marked items
 - Auto-sell when a vendor opens
 - Chat summary after selling
-- Buttons to list marked items or unmark everything
+- Button to unmark everything
 - Disenchant planning on/off (per character), the mark-for-disenchant keybind, and the vendor-or-disenchant
   tooltip advice
 
@@ -99,7 +99,6 @@ In Baganator you can move or hide the icons under its icon-corner settings
 | `/bplan vendor` | Open the BagPlanner window on its Vendoring tab |
 | `/bplan disenchant` | Open the BagPlanner window on its Disenchanting tab (or Ctrl-click the minimap button) |
 | `/bplan changelog` | Show what's new in this and earlier versions (or Shift-click the minimap button) |
-| `/bplan list` | List marked items (for sale and for disenchanting) in chat |
 | `/bplan sell` | Sell marked items now (at a vendor). Useful when auto-sell is off. |
 | `/bplan prune` | Remove marks for items you no longer have. Open your bank first, or use `/bplan prune force`. |
 | `/bplan clear` | Unmark everything (for sale and for disenchanting) |
