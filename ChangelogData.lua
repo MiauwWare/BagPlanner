@@ -6,7 +6,7 @@ local _, ns = ...
 -- Newest first. Blocks: { "h", title } | { "li", level, text } | { "p", text }.
 function ns.GetChangelogData()
 	return {
-		{ version = "Unreleased", date = nil, blocks = {
+		{ version = "v1.3.0", date = "2026-12-05", blocks = {
 			{ "p", "|cffffd100VendorPlanner is now BagPlanner|r, since it plans more than vendor trips. Your marks and settings come along by themselves. The slash command is now |cff8fd3ff/bplan|r (or |cff8fd3ff/bagplanner|r); |cff8fd3ff/vplan|r is gone. A small VendorPlanner (now BagPlanner) entry stays in your AddOns list to keep the old data loadable: leave it enabled." },
 			{ "h", "New" },
 			{ "li", 1, "|cffffd100Disenchant planning|r for enchanters. On by default for characters that know Enchanting; turn it on or off per character in the settings." },
