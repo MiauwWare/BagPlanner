@@ -225,9 +225,6 @@ local function BuildSettings()
         "Open the list window on its Vendoring tab: every item marked for sale with its vendor value and "
         .. "the total. Also: left-click the minimap button or type /bplan window.", true))
 
-    layout:AddInitializer(CreateSettingsButtonInitializer("List marked items", "List in chat",
-        function() VP:PrintList() end, "Print every marked item to chat.", true))
-
     layout:AddInitializer(CreateSettingsButtonInitializer("Unmark all items", "Unmark all",
         function() StaticPopup_Show("BAGPLANNER_CLEAR_ALL") end,
         "Remove every mark on this character, for sale and for disenchanting. Nothing is sold or disenchanted.", true))

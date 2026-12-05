@@ -190,7 +190,7 @@ still be on VendorPlanner data:
 | `Legacy/VendorPlanner/` | Saved-data stub for the old name (see Renamed). Shipped as top-level `VendorPlanner`. |
 | `BagPlanner.toc` | Metadata, SavedVariables, supported clients (`## Interface`), load order (Compat → Core → Disenchant → Visuals → Hover → Seller → ListWindow → SellList → DisenchantList → Minimap → ChangelogData → Changelog → Settings.xml → Settings.lua). |
 | `Compat.lua` | Per-client differences (see Multi-client design), incl. `CreatePanelFrame` (modern `DefaultPanelFlatTemplate` window or classic fallback, used by the list and What's new windows), `CreateTab`/`SetTabText`/`SetTabSelected`/`TabSpacing` (`PanelTabButtonTemplate` tabs or plain buttons). Loaded first; no events, no frames at load. |
-| `Core.lua` | DB init/defaults, GUID helpers, `MarkSet` + `ns.SellMarks`/`ns.DisenchantMarks`, sale mark API (`VP:Mark/Unmark/Toggle/IsMarked/IsSlotMarked/IndexMarkedInBags`), `VP:FindInBags/Prune/PrintList/ClearAll`, `ns.GetSlotMark`, event bus (`ns.RegisterEvent`), `ns.OnMarksChanged`, slash commands (`ns.RunCommand`). |
+| `Core.lua` | DB init/defaults, GUID helpers, `MarkSet` + `ns.SellMarks`/`ns.DisenchantMarks`, sale mark API (`VP:Mark/Unmark/Toggle/IsMarked/IsSlotMarked/IndexMarkedInBags`), `VP:FindInBags/Prune/ClearAll`, `ns.GetSlotMark`, event bus (`ns.RegisterEvent`), `ns.OnMarksChanged`, slash commands (`ns.RunCommand`). |
 | `Disenchant.lua` | No frames/events: `ns.KnowsDisenchant`, `ns.IsDisenchantEnabled/SetDisenchantEnabled`, `ns.IsDisenchantableLink` (quick) / `ns.CheckDisenchantable` (mark-time validate), Auctionator prices `ns.GetDisenchantValue`, `ns.GetAdvice`, `ns.GetDisenchantBreakdown` (reads Auctionator's internal disenchant tables defensively: Classic `Constants.DisenchantingProbability`, Retail `Enchant.DE_TABLE`; any surprise = no breakdown). |
 | `Visuals.lua` | Tooltip lines (`ns.DecorateTooltip`: marked line, hint, disenchant breakdown, advice), coin / Disenchant-icon overlay on Blizzard bag buttons, Baganator corner widgets `vendorplanner_marked` + `vendorplanner_disenchant`. |
 | `Hover.lua` | Hover state, two scoped override bindings (`ns.SyncBinding`; the disenchant one only while planning is on), `ns.ToggleHovered` / `ns.ToggleHoveredDisenchant`. |
@@ -224,7 +224,7 @@ Shared state lives on the addon namespace `ns`; `_G.BagPlanner` exposes the `VP`
 
 ## Slash commands
 
-`/bplan` or `/bagplanner` → settings · `window` (list window, last tab) · `vendor` (Vendoring tab) · `disenchant`/`de` (Disenchanting tab) · `changelog` (what's new) · `list` (both sets) · `sell` (at vendor) · `prune` (both sets; needs bank open, or `prune force`) · `clear` (both sets).
+`/bplan` or `/bagplanner` → settings · `window` (list window, last tab) · `vendor` (Vendoring tab) · `disenchant`/`de` (Disenchanting tab) · `changelog` (what's new) · `sell` (at vendor) · `prune` (both sets; needs bank open, or `prune force`) · `clear` (both sets).
 
 ## Releasing (CurseForge)
 
@@ -257,7 +257,7 @@ renders the selected version from pooled font strings.
   out of combat only; the player's click performs the protected cast. Check a function's wiki page for
   `#protected` before calling it (e.g. `SpellStopTargeting` is protected).
 - Chat output via `ns.Print`. Only edit inside `BagPlanner/` (the AddOns folder holds third-party addons).
-- Testing is manual in-game (`/reload`), on **both** clients before a release (RELEASING.md step 3): mark/unmark via key, `/bplan list`, split a stack and mark one half,
+- Testing is manual in-game (`/reload`), on **both** clients before a release (RELEASING.md step 3): mark/unmark via key, split a stack and mark one half,
   mark one of two identical items, `/reload` then vendor, buy back a sold item (must not be re-sold), enter
   combat while hovering (binding must release), open settings and type normally (no key swallowing), search
   "sell"/"keybind" in Options. Disenchanting (enchanter + Auctionator): advice line on a green, `X` marks

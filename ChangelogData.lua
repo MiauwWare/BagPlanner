@@ -19,7 +19,9 @@ function ns.GetChangelogData()
 			{ "h", "Improved" },
 			{ "li", 1, "|cffffd100One BagPlanner window|r with a |cffffd100Vendoring|r and a |cffffd100Disenchanting|r tab, each showing how many items are marked. Left-click the minimap button to open it on the tab you used last." },
 			{ "li", 1, "The BagPlanner and What's new windows have a fresh, modern look." },
-			{ "li", 1, "|cff8fd3ff/bplan list|r, |cff8fd3ff/bplan prune|r and |cff8fd3ff/bplan clear|r now include disenchant marks." },
+			{ "li", 1, "|cff8fd3ff/bplan prune|r and |cff8fd3ff/bplan clear|r now include disenchant marks." },
+			{ "h", "Removed" },
+			{ "li", 1, "The List in chat button in the settings and the |cff8fd3fflist|r slash command. The BagPlanner window shows every marked item (|cff8fd3ff/bplan window|r)." },
 		} },
 		{ version = "v1.2.0", date = "2026-12-02", blocks = {
 			{ "h", "New" },

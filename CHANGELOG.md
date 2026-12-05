@@ -18,7 +18,11 @@
 
 - **One BagPlanner window** with a **Vendoring** and a **Disenchanting** tab, each showing how many items are marked. Left-click the minimap button to open it on the tab you used last.
 - The BagPlanner and What's new windows have a fresh, modern look.
-- `/bplan list`, `/bplan prune` and `/bplan clear` now include disenchant marks.
+- `/bplan prune` and `/bplan clear` now include disenchant marks.
+
+### Removed
+
+- The *List in chat* button in the settings and the `list` slash command. The BagPlanner window shows every marked item (`/bplan window`).
 
 ## v1.2.0 (2026-12-02)
 

@@ -323,31 +323,6 @@ function VP:Prune()
     return removed
 end
 
-local function PrintSet(set, header)
-    local index = set:IndexInBags()
-    ns.Print(header:format(set.count))
-    for guid, e in pairs(set.marks) do
-        local pos = index[guid]
-        local where = pos and "" or " |cff999999(not in bags)|r"
-        if pos then
-            local info = C_Container.GetContainerItemInfo(math.floor(pos / 1000), pos % 1000)
-            if info then e.link, e.count = info.hyperlink or e.link, info.stackCount or e.count end
-        end
-        ns.Print(("  %s x%d%s"):format(e.link or ("item:" .. tostring(e.itemID)), e.count or 1, where))
-    end
-end
-
-function VP:PrintList()
-    local de = DisenchantMarks.count
-    if SellMarks.count == 0 and de == 0 then
-        ns.Print(ns.IsDisenchantEnabled and ns.IsDisenchantEnabled()
-            and "No items are marked for sale or disenchanting." or "No items are marked for sale.")
-        return
-    end
-    if SellMarks.count > 0 then PrintSet(SellMarks, "%d item(s) marked for sale:") end
-    if de > 0 then PrintSet(DisenchantMarks, "%d item(s) marked for disenchanting:") end
-end
-
 ---------------------------------------------------------------------------
 -- Events
 ---------------------------------------------------------------------------
@@ -481,8 +456,6 @@ function ns.RunCommand(msg)
     local cmd = strlower(strtrim(msg or ""))
     if cmd == "" or cmd == "config" or cmd == "options" then
         if ns.OpenSettings then ns.OpenSettings() end
-    elseif cmd == "list" then
-        VP:PrintList()
     elseif cmd == "window" or cmd == "show" then
         if ns.ToggleListWindow then ns.ToggleListWindow() end
     elseif cmd == "vendor" or cmd == "selllist" then
@@ -506,7 +479,7 @@ function ns.RunCommand(msg)
         VP:ClearAll()
         ns.Print("All marks cleared.")
     else
-        ns.Print("Commands: /bplan [config] | window | disenchant | changelog | list | sell | prune | clear")
+        ns.Print("Commands: /bplan [config] | window | disenchant | changelog | sell | prune | clear")
         ns.Print(("Running on WoW %s (interface %d)."):format(ns.Compat.flavor, ns.Compat.interface))
     end
 end
