@@ -87,15 +87,32 @@ local function ClearHover()
     end
 end
 
+-- Quest rewards have no GUID; the getter that built the tooltip tells them apart
+-- (SetQuestItem = quest giver window, SetQuestLogItem = quest log / map). Same names on both clients.
+local QUEST_REWARD_GETTERS = { GetQuestItem = true, GetQuestLogItem = true }
+
+local function OnQuestRewardTooltip()
+    local _, link = GameTooltip:GetItem()
+    ns.DecorateRewardTooltip(GameTooltip, link)
+end
+
 if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum.TooltipDataType then
     TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip, data)
-        if tooltip == GameTooltip and data then OnGameTooltipItem(data.guid) end
+        if tooltip ~= GameTooltip or not data then return end
+        if data.guid then
+            OnGameTooltipItem(data.guid)
+        else
+            local info = tooltip.GetPrimaryTooltipInfo and tooltip:GetPrimaryTooltipInfo()
+            if info and QUEST_REWARD_GETTERS[info.getterName] then OnQuestRewardTooltip() end
+        end
     end)
 else
     -- Legacy fallback: no tooltip data system.
     hooksecurefunc(GameTooltip, "SetBagItem", function(_, bag, slot)
         OnGameTooltipItem(ns.GetGUID(bag, slot))
     end)
+    hooksecurefunc(GameTooltip, "SetQuestItem", OnQuestRewardTooltip)
+    hooksecurefunc(GameTooltip, "SetQuestLogItem", OnQuestRewardTooltip)
 end
 
 -- Every (re)build clears the tooltip first; the post-call above refills hover.

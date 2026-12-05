@@ -18,7 +18,7 @@ local GetContainerItemInfo = C_Container.GetContainerItemInfo
 local CoinText = (C_CurrencyInfo and C_CurrencyInfo.GetCoinTextureString) or GetCoinTextureString
 
 ---------------------------------------------------------------------------
--- Tooltip (called from Hover.lua for bag items shown in GameTooltip)
+-- Tooltip (called from Hover.lua for bag items and quest rewards shown in GameTooltip)
 ---------------------------------------------------------------------------
 
 local function KeyText(key)
@@ -34,13 +34,14 @@ local GetItemIconByID = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
 local RequestLoadItemDataByID = C_Item and C_Item.RequestLoadItemDataByID
 local EXPECTED_COLOR = { 0.25, 1, 0.25 }
 
-local function RefreshCache(guid, info)
+-- key: the item's GUID (bag items) or its link (quest rewards, which have no GUID).
+local function RefreshCache(key, link, count, quality)
     local now = GetTime()
-    if guid == cacheGUID and now - cacheAt <= ADVICE_TTL then return end
-    cacheGUID, cacheAt = guid, now
-    adviceBest, adviceDE, adviceVendor = ns.GetAdvice(info.hyperlink, info.stackCount, info.quality)
-    breakdown = ns.GetDisenchantBreakdown(info.hyperlink, info.quality)
-    breakdownTotal = breakdown and ns.GetDisenchantValue(info.hyperlink)
+    if key == cacheGUID and now - cacheAt <= ADVICE_TTL then return end
+    cacheGUID, cacheAt = key, now
+    adviceBest, adviceDE, adviceVendor = ns.GetAdvice(link, count, quality)
+    breakdown = ns.GetDisenchantBreakdown(link, quality)
+    breakdownTotal = breakdown and ns.GetDisenchantValue(link)
 end
 
 -- 75 -> "75%", 7.3333 -> "7.3%", 99.5 -> "99.5%"
@@ -91,6 +92,25 @@ local function AddAdvice(tooltip, compact)
     end
 end
 
+-- Disenchant breakdown + vendor-or-disenchant advice. Returns whether a line was added.
+-- The caller has checked: disenchant planning on, showAdvice or showBreakdown, item disenchantable.
+local function AddDisenchantInfo(tooltip, db, key, link, count, quality)
+    RefreshCache(key, link, count, quality)
+    local showBreakdown = db.showBreakdown and breakdown ~= nil
+    if showBreakdown then AddBreakdown(tooltip) end
+    if db.showAdvice and adviceBest then AddAdvice(tooltip, showBreakdown) end
+    return showBreakdown or (db.showAdvice and adviceBest ~= nil)
+end
+
+-- Quest reward (quest giver or quest log): only the disenchant info, there is nothing to mark.
+function ns.DecorateRewardTooltip(tooltip, link)
+    local db = ns.db
+    if not (db and link and (db.showAdvice or db.showBreakdown) and ns.IsDisenchantEnabled()) then return end
+    local quality = select(3, GetItemInfo(link)) -- not cached yet: the tooltip refreshes when it arrives
+    if not (quality and ns.IsDisenchantableLink(link, quality)) then return end
+    if AddDisenchantInfo(tooltip, db, link, link, 1, quality) then tooltip:Show() end
+end
+
 function ns.DecorateTooltip(tooltip, guid, bag, slot)
     local db = ns.db
     if not db then return end
@@ -125,11 +145,7 @@ function ns.DecorateTooltip(tooltip, guid, bag, slot)
 
     if deOn and info and (db.showAdvice or db.showBreakdown)
         and ns.IsDisenchantableLink(info.hyperlink, info.quality) then
-        RefreshCache(guid, info)
-        local showBreakdown = db.showBreakdown and breakdown ~= nil
-        if showBreakdown then AddBreakdown(tooltip) end
-        if db.showAdvice and adviceBest then AddAdvice(tooltip, showBreakdown) end
-        added = added or showBreakdown or (db.showAdvice and adviceBest ~= nil)
+        if AddDisenchantInfo(tooltip, db, guid, info.hyperlink, info.stackCount, info.quality) then added = true end
     end
     if added then tooltip:Show() end
 end

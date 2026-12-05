@@ -86,14 +86,14 @@ still be on VendorPlanner data:
     (per GUID, persistent, one-shot). An item is marked for sale **or** for disenchanting, never both:
     marking in one set removes it from the other. The two keys must differ (settings refuse a duplicate;
     load clears `deKeybind` if it equals `keybind`).
-11. **Vendor or disenchant advice**: a tooltip line on disenchantable bag items ("Best: Disenchant ~X (vendor Y)")
+11. **Vendor or disenchant advice**: a tooltip line on disenchantable bag items and quest rewards ("Best: Disenchant ~X (vendor Y)")
     from `Auctionator.API.v1.GetDisenchantPriceByItemLink` vs the vendor price; a tie goes to the vendor.
     No Auctionator / no scan = no advice, `?` in the list. Setting `showAdvice`.
 12. **Disenchanting tab** of the list window with a button that disenchants the marked items in the
     bags **one per click** and shows which item is next (gold bar on its row; the button's tooltip is that item).
 13. **One list window, a tab per mark set**: Vendoring and Disenchanting (hidden while disenchant planning is
     off and nothing is marked for it), with counts on the tabs; the last tab is remembered (`db.listTab`).
-14. **Disenchant breakdown** on disenchantable bag item tooltips (setting `showBreakdown`): each material with
+14. **Disenchant breakdown** on disenchantable bag item and quest reward tooltips (setting `showBreakdown`): each material with
     its quantity range (`2-5x`), chance (`75%`) and its share of the expected value, then "Expected disenchant
     value" (the Auctionator API total). Like the user's reference screenshot.
 
@@ -111,6 +111,9 @@ still be on VendorPlanner data:
   `data.guid`, filtered to `tooltip == GameTooltip` (Baganator/Syndicator scanning tooltips must be ignored).
   Cleared on `OnTooltipCleared`/`OnHide`; every refresh is clear → post-call. Binding sync deferred one frame.
   Fallback without the processor: `hooksecurefunc(GameTooltip, "SetBagItem")`.
+- **Quest rewards** (no GUID): the same post-call checks `tooltip:GetPrimaryTooltipInfo().getterName`
+  (`GetQuestItem` = quest giver, `GetQuestLogItem` = quest log/map) and adds only the breakdown + advice
+  (`ns.DecorateRewardTooltip`; cached per link, count 1). No mark hint or binding: rewards can't be marked.
 - **Selling safety** (`Seller.lua`):
   - `C_Container.UseContainerItem` is only called while `merchantOpen` (`MERCHANT_SHOW`/`MERCHANT_CLOSED`).
     Outside a merchant that call would *use/equip/consume* the item. **Never relax this guard.**
@@ -192,7 +195,7 @@ still be on VendorPlanner data:
 | `Compat.lua` | Per-client differences (see Multi-client design), incl. `CreatePanelFrame` (modern `DefaultPanelFlatTemplate` window or classic fallback, used by the list and What's new windows), `CreateTab`/`SetTabText`/`SetTabSelected`/`TabSpacing` (`PanelTabButtonTemplate` tabs or plain buttons). Loaded first; no events, no frames at load. |
 | `Core.lua` | DB init/defaults, GUID helpers, `MarkSet` + `ns.SellMarks`/`ns.DisenchantMarks`, sale mark API (`VP:Mark/Unmark/Toggle/IsMarked/IsSlotMarked/IndexMarkedInBags`), `VP:FindInBags/Prune/ClearAll`, `ns.GetSlotMark`, event bus (`ns.RegisterEvent`), `ns.OnMarksChanged`, slash commands (`ns.RunCommand`). |
 | `Disenchant.lua` | No frames/events: `ns.KnowsDisenchant`, `ns.IsDisenchantEnabled/SetDisenchantEnabled`, `ns.IsDisenchantableLink` (quick) / `ns.CheckDisenchantable` (mark-time validate), Auctionator prices `ns.GetDisenchantValue`, `ns.GetAdvice`, `ns.GetDisenchantBreakdown` (reads Auctionator's internal disenchant tables defensively: Classic `Constants.DisenchantingProbability`, Retail `Enchant.DE_TABLE`; any surprise = no breakdown). |
-| `Visuals.lua` | Tooltip lines (`ns.DecorateTooltip`: marked line, hint, disenchant breakdown, advice), coin / Disenchant-icon overlay on Blizzard bag buttons, Baganator corner widgets `vendorplanner_marked` + `vendorplanner_disenchant`. |
+| `Visuals.lua` | Tooltip lines (`ns.DecorateTooltip`: marked line, hint, disenchant breakdown, advice; `ns.DecorateRewardTooltip`: breakdown + advice on quest rewards), coin / Disenchant-icon overlay on Blizzard bag buttons, Baganator corner widgets `vendorplanner_marked` + `vendorplanner_disenchant`. |
 | `Hover.lua` | Hover state, two scoped override bindings (`ns.SyncBinding`; the disenchant one only while planning is on), `ns.ToggleHovered` / `ns.ToggleHoveredDisenchant`. |
 | `Seller.lua` | Merchant session / selling loop (sale marks only). |
 | `ListWindow.lua` | `ns.ListWindow`: the one list window, a tab per mark set (`:AddTab(spec)`, `:Open(key)`, `:Toggle(key)`, `:Summary(key)`). Rows `Nx [icon][link] value` + total, vertical resize, saved position (`db.listWindow`, `db.listTab`), right-click unmark, bag events only while shown, combat rule for secure tabs. Tab spec fields documented in the file header. |
