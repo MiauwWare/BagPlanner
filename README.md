@@ -73,7 +73,7 @@ advice and the list shows `?`.
 
 ## Settings
 
-Esc → Options → AddOns → **BagPlanner**, or type `/bplan`. Every option also shows up in the
+Esc → Options → AddOns → **BagPlanner**, or type `/bplan settings`. Every option also shows up in the
 Options search box.
 
 - Mark-for-sale keybind. Left-click the button, then press a key; Alt / Ctrl / Shift combinations work.
@@ -94,8 +94,8 @@ In Baganator you can move or hide the icons under its icon-corner settings
 
 | Command | Effect |
 |---|---|
-| `/bplan` | Open settings |
-| `/bplan window` | Open the BagPlanner window on the tab you used last (or left-click the minimap button) |
+| `/bplan` | Open the BagPlanner window on the tab you used last (or left-click the minimap button) |
+| `/bplan settings` | Open settings |
 | `/bplan vendor` | Open the BagPlanner window on its Vendoring tab |
 | `/bplan disenchant` | Open the BagPlanner window on its Disenchanting tab (or Ctrl-click the minimap button) |
 | `/bplan changelog` | Show what's new in this and earlier versions (or Shift-click the minimap button) |
