@@ -227,7 +227,7 @@ Shared state lives on the addon namespace `ns`; `_G.BagPlanner` exposes the `VP`
 
 ## Slash commands
 
-`/bplan` or `/bagplanner` → settings · `window` (list window, last tab) · `vendor` (Vendoring tab) · `disenchant`/`de` (Disenchanting tab) · `changelog` (what's new) · `sell` (at vendor) · `prune` (both sets; needs bank open, or `prune force`) · `clear` (both sets).
+`/bplan` or `/bagplanner` → list window (last tab; also `window`) · `settings`/`config`/`options` (settings) · `vendor` (Vendoring tab) · `disenchant`/`de` (Disenchanting tab) · `changelog` (what's new) · `sell` (at vendor) · `prune` (both sets; needs bank open, or `prune force`) · `clear` (both sets).
 
 ## Releasing (CurseForge)
 

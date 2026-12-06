@@ -416,8 +416,8 @@ ns.RegisterEvent("PLAYER_LOGIN", function()
             .. "twice this session. It is now turned off for this character: type /reload. (Installing the "
             .. "complete BagPlanner download replaces it with a small helper that keeps your old data.)")
     elseif ns.importedOldName then
-        ns.Print("VendorPlanner is now called BagPlanner. Your marks and settings came along; /bplan opens "
-            .. "the settings.")
+        ns.Print("VendorPlanner is now called BagPlanner. Your marks and settings came along; /bplan settings "
+            .. "opens the settings.")
     end
 end)
 
@@ -454,9 +454,9 @@ ns.RegisterEvent("BANKFRAME_CLOSED", function() ns.bankOpen = false end)
 
 function ns.RunCommand(msg)
     local cmd = strlower(strtrim(msg or ""))
-    if cmd == "" or cmd == "config" or cmd == "options" then
+    if cmd == "settings" or cmd == "config" or cmd == "options" then
         if ns.OpenSettings then ns.OpenSettings() end
-    elseif cmd == "window" or cmd == "show" then
+    elseif cmd == "" or cmd == "window" or cmd == "show" then
         if ns.ToggleListWindow then ns.ToggleListWindow() end
     elseif cmd == "vendor" or cmd == "selllist" then
         if ns.ToggleSellList then ns.ToggleSellList() end
@@ -479,7 +479,7 @@ function ns.RunCommand(msg)
         VP:ClearAll()
         ns.Print("All marks cleared.")
     else
-        ns.Print("Commands: /bplan [config] | window | disenchant | changelog | sell | prune | clear")
+        ns.Print("Commands: /bplan [window] | settings | vendor | disenchant | changelog | sell | prune | clear")
         ns.Print(("Running on WoW %s (interface %d)."):format(ns.Compat.flavor, ns.Compat.interface))
     end
 end
