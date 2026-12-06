@@ -1,5 +1,11 @@
 # BagPlanner
 
+## Unreleased
+
+### Improved
+
+- `/bplan` now opens the **BagPlanner window**. Use `/bplan settings` to open the settings.
+
 ## v1.3.1 (2026-12-05)
 
 ### Improved

@@ -6,6 +6,10 @@ local _, ns = ...
 -- Newest first. Blocks: { "h", title } | { "li", level, text } | { "p", text }.
 function ns.GetChangelogData()
 	return {
+		{ version = "Unreleased", date = nil, blocks = {
+			{ "h", "Improved" },
+			{ "li", 1, "|cff8fd3ff/bplan|r now opens the |cffffd100BagPlanner window|r. Use |cff8fd3ff/bplan settings|r to open the settings." },
+		} },
 		{ version = "v1.3.1", date = "2026-12-05", blocks = {
 			{ "h", "Improved" },
 			{ "li", 1, "|cffffd100Quest rewards|r now show the disenchant breakdown and the vendor-or-disenchant advice too, in the quest giver window and in your quest log, so you can see which reward is worth more before you pick one." },

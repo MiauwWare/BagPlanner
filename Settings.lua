@@ -223,7 +223,7 @@ local function BuildSettings()
     layout:AddInitializer(CreateSettingsButtonInitializer("Sell list (Vendoring tab)", "Open sell list",
         function() if ns.ToggleSellList then ns.ToggleSellList() end end,
         "Open the list window on its Vendoring tab: every item marked for sale with its vendor value and "
-        .. "the total. Also: left-click the minimap button or type /bplan window.", true))
+        .. "the total. Also: left-click the minimap button or type /bplan.", true))
 
     layout:AddInitializer(CreateSettingsButtonInitializer("Unmark all items", "Unmark all",
         function() StaticPopup_Show("BAGPLANNER_CLEAR_ALL") end,
