@@ -6,7 +6,7 @@ local _, ns = ...
 -- Newest first. Blocks: { "h", title } | { "li", level, text } | { "p", text }.
 function ns.GetChangelogData()
 	return {
-		{ version = "Unreleased", date = nil, blocks = {
+		{ version = "v1.4.0", date = "2026-12-06", blocks = {
 			{ "h", "Improved" },
 			{ "li", 1, "|cff8fd3ff/bplan|r now opens the |cffffd100BagPlanner window|r. Use |cff8fd3ff/bplan settings|r to open the settings." },
 		} },
