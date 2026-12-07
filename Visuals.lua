@@ -18,7 +18,7 @@ local GetContainerItemInfo = C_Container.GetContainerItemInfo
 local CoinText = (C_CurrencyInfo and C_CurrencyInfo.GetCoinTextureString) or GetCoinTextureString
 
 ---------------------------------------------------------------------------
--- Tooltip (called from Hover.lua for bag items and quest rewards shown in GameTooltip)
+-- Tooltip (called from Hover.lua: bag items in GameTooltip, and every other item tooltip)
 ---------------------------------------------------------------------------
 
 local function KeyText(key)
@@ -34,7 +34,7 @@ local GetItemIconByID = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
 local RequestLoadItemDataByID = C_Item and C_Item.RequestLoadItemDataByID
 local EXPECTED_COLOR = { 0.25, 1, 0.25 }
 
--- key: the item's GUID (bag items) or its link (quest rewards, which have no GUID).
+-- key: the item's GUID (bag items) or its link (any other item).
 local function RefreshCache(key, link, count, quality)
     local now = GetTime()
     if key == cacheGUID and now - cacheAt <= ADVICE_TTL then return end
@@ -102,13 +102,21 @@ local function AddDisenchantInfo(tooltip, db, key, link, count, quality)
     return showBreakdown or (db.showAdvice and adviceBest ~= nil)
 end
 
--- Quest reward (quest giver or quest log): only the disenchant info, there is nothing to mark.
-function ns.DecorateRewardTooltip(tooltip, link)
+-- Whether item tooltips get disenchant info at all: disenchant planning on and the breakdown or the
+-- advice shown. Cheap; Hover.lua asks before any other work on an item that is not in the bags.
+function ns.ShowsDisenchantInfo()
     local db = ns.db
-    if not (db and link and (db.showAdvice or db.showBreakdown) and ns.IsDisenchantEnabled()) then return end
+    return db ~= nil and (db.showAdvice or db.showBreakdown) and ns.IsDisenchantEnabled()
+end
+
+-- Any item that is not in the bags (trade window, profession window, loot, mail, merchant, quest
+-- rewards, equipped items, chat links...): only the disenchant info, there is nothing to mark.
+-- The caller has checked ns.ShowsDisenchantInfo().
+function ns.DecorateItemTooltip(tooltip, link)
+    if not link then return end
     local quality = select(3, GetItemInfo(link)) -- not cached yet: the tooltip refreshes when it arrives
     if not (quality and ns.IsDisenchantableLink(link, quality)) then return end
-    if AddDisenchantInfo(tooltip, db, link, link, 1, quality) then tooltip:Show() end
+    if AddDisenchantInfo(tooltip, ns.db, link, link, 1, quality) then tooltip:Show() end
 end
 
 function ns.DecorateTooltip(tooltip, guid, bag, slot)
