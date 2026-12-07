@@ -1,5 +1,11 @@
 # BagPlanner
 
+## Unreleased
+
+### Fixed
+
+- The disenchant breakdown and the vendor-or-disenchant advice now show on **every** item tooltip, not only on items in your bags and quest rewards: the trade window (yours and the other player's items), profession windows, the loot window, mail, merchants, your equipped items, chat links and more.
+
 ## v1.4.0 (2026-12-06)
 
 ### Improved

@@ -68,16 +68,17 @@ end
 ns.LocateBagItem = LocateBagItem
 
 -- Called for every item the real GameTooltip displays (initial + refreshes).
--- Scanning tooltips (Baganator/Syndicator etc.) are ignored on purpose.
+-- Returns true for an item in the bags (marks, hint, keybinds), false for any other item.
 local function OnGameTooltipItem(guid)
-    if not guid then return end
+    if not guid then return false end
     local bag, slot = LocateBagItem(guid)
-    if not bag then return end
+    if not bag then return false end
     if hoverGUID ~= guid then
         hoverGUID = guid
         QueueSync()
     end
     ns.DecorateTooltip(GameTooltip, guid, bag, slot)
+    return true
 end
 
 local function ClearHover()
@@ -87,32 +88,61 @@ local function ClearHover()
     end
 end
 
--- Quest rewards have no GUID; the getter that built the tooltip tells them apart
--- (SetQuestItem = quest giver window, SetQuestLogItem = quest log / map). Same names on both clients.
-local QUEST_REWARD_GETTERS = { GetQuestItem = true, GetQuestLogItem = true }
+-- Tooltips that show an item to the player: the game's own, chat links, the item tooltip embedded
+-- in GameTooltip (world quest rewards), and addon tooltips named "NotGameTooltip..." (the
+-- convention Auctionator and Syndicator decorate too). Hidden scanning tooltips
+-- (Baganator/Syndicator etc.) are ignored on purpose: nobody sees them.
+local function IsDisplayTooltip(tooltip)
+    if tooltip == GameTooltip or tooltip == ItemRefTooltip or tooltip == GameTooltipTooltip then return true end
+    if tooltip:IsForbidden() then return false end
+    local name = tooltip:GetName()
+    return name ~= nil and name:find("^NotGameTooltip") ~= nil
+end
 
-local function OnQuestRewardTooltip()
-    local _, link = GameTooltip:GetItem()
-    ns.DecorateRewardTooltip(GameTooltip, link)
+local GetItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+local GetItemInfoInstant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+
+-- The link of the item a tooltip shows. data.hyperlink can name another item than data.id
+-- (a recipe can carry its product's link): then the shown item's own link.
+local function ShownItemLink(tooltip, data)
+    local link = data.hyperlink
+    if not link and tooltip.GetItem then link = select(2, tooltip:GetItem()) end
+    if data.id and not (link and GetItemInfoInstant(link) == data.id) then
+        link = select(2, GetItemInfo(data.id))
+    end
+    return link
+end
+
+-- Any item that is not in the bags: trade window, profession window, loot, mail, merchant,
+-- quest rewards, equipped items, chat links... Only the disenchant info: there is nothing to mark.
+local function OnOtherItem(tooltip, data)
+    if not ns.ShowsDisenchantInfo() then return end
+    local info = tooltip.GetPrimaryTooltipInfo and tooltip:GetPrimaryTooltipInfo()
+    if info and info.excludeLines then return end -- a reduced tooltip; Auctionator/Syndicator skip it too
+    ns.DecorateItemTooltip(tooltip, ShownItemLink(tooltip, data))
 end
 
 if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum.TooltipDataType then
     TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip, data)
-        if tooltip ~= GameTooltip or not data then return end
-        if data.guid then
-            OnGameTooltipItem(data.guid)
-        else
-            local info = tooltip.GetPrimaryTooltipInfo and tooltip:GetPrimaryTooltipInfo()
-            if info and QUEST_REWARD_GETTERS[info.getterName] then OnQuestRewardTooltip() end
-        end
+        if not (data and IsDisplayTooltip(tooltip)) then return end
+        if tooltip == GameTooltip and OnGameTooltipItem(data.guid) then return end
+        OnOtherItem(tooltip, data)
     end)
 else
-    -- Legacy fallback: no tooltip data system.
+    -- Legacy fallback: no tooltip data system (both supported clients have it).
     hooksecurefunc(GameTooltip, "SetBagItem", function(_, bag, slot)
         OnGameTooltipItem(ns.GetGUID(bag, slot))
     end)
-    hooksecurefunc(GameTooltip, "SetQuestItem", OnQuestRewardTooltip)
-    hooksecurefunc(GameTooltip, "SetQuestLogItem", OnQuestRewardTooltip)
+    local function OnOtherSetter(tooltip)
+        if ns.ShowsDisenchantInfo() then ns.DecorateItemTooltip(tooltip, select(2, tooltip:GetItem())) end
+    end
+    for _, method in ipairs({ "SetHyperlink", "SetItemByID", "SetInventoryItem", "SetMerchantItem",
+        "SetBuybackItem", "SetLootItem", "SetLootRollItem", "SetQuestItem", "SetQuestLogItem",
+        "SetTradePlayerItem", "SetTradeTargetItem", "SetTradeSkillItem", "SetCraftItem", "SetInboxItem",
+        "SetSendMailItem", "SetAuctionItem", "SetGuildBankItem" }) do
+        if GameTooltip[method] then hooksecurefunc(GameTooltip, method, OnOtherSetter) end
+    end
+    hooksecurefunc(ItemRefTooltip, "SetHyperlink", OnOtherSetter)
 end
 
 -- Every (re)build clears the tooltip first; the post-call above refills hover.

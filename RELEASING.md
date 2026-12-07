@@ -76,6 +76,8 @@ addon thinks it is on. `/reload`, and check at least:
 - [ ] BagPlanner window: both tabs (counts on the tabs, switching, the tab is remembered), rows, icons,
       total, resize, right-click to unmark. Disenchant planning off: no Disenchanting tab.
 - [ ] Disenchantable bag item tooltip: the materials (amount, chance, value) and the expected value.
+- [ ] The same disenchant info on items outside the bags: trade window (both sides), profession
+      window, loot window, mail, merchant, an equipped item, a quest reward and a chat link.
 - [ ] `/bplan changelog` shows the new notes correctly.
 - [ ] Esc > Options > AddOns > BagPlanner opens; searching "sell" / "keybind" finds the settings;
       typing in the search box works (no key swallowing).
