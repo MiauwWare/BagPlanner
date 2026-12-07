@@ -6,7 +6,7 @@ local _, ns = ...
 -- Newest first. Blocks: { "h", title } | { "li", level, text } | { "p", text }.
 function ns.GetChangelogData()
 	return {
-		{ version = "Unreleased", date = nil, blocks = {
+		{ version = "v1.4.1", date = "2026-12-07", blocks = {
 			{ "h", "Fixed" },
 			{ "li", 1, "The disenchant breakdown and the vendor-or-disenchant advice now show on |cffffd100every|r item tooltip, not only on items in your bags and quest rewards: the trade window (yours and the other player's items), profession windows, the loot window, mail, merchants, your equipped items, chat links and more." },
 		} },
