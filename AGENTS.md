@@ -54,7 +54,7 @@ still be on VendorPlanner data:
 - The old slash commands `/vplan` and `/vendorplanner` were removed on purpose (only `/bplan`, `/bagplanner`).
 - Kept on purpose: Baganator widget **IDs**
   `vendorplanner_marked` / `vendorplanner_disenchant` (Baganator saves corner settings by ID; only the
-  labels say BagPlanner). The GitHub repo is `MiauwWare/BagPlanner` (renamed; old URLs redirect).
+  labels say BagPlanner). Widgets added after the rename use `bagplanner_*` (`bagplanner_bank`). The GitHub repo is `MiauwWare/BagPlanner` (renamed; old URLs redirect).
 - Released changelog entries keep the old name (history). Dev testing of the import: make
   `AddOns/VendorPlanner` a copy of (or junction to) `Legacy/VendorPlanner`, since WoW doesn't load nested folders.
 
@@ -98,6 +98,27 @@ still be on VendorPlanner data:
     its quantity range (`2-5x`), chance (`75%`) and its share of the expected value, then "Expected disenchant
     value" (the Auctionator API total). Like the user's reference screenshot.
 
+### Bank planning (added after v1.4.1)
+
+15. A third configurable hover key (**default `N`**: `B` opens/closes the bags and is pressed with the cursor
+    still over a bag item) marks/unmarks an item "for the bank". Same identity rules (per GUID, persistent,
+    one-shot). An item is in **at most one** of the three sets (sale / disenchant / bank). Only items in the
+    **carried** bags can be marked (validate refuses bank items); the bank key is not even bound while a bank
+    item's tooltip shows. The three keys must all differ (settings refuse a duplicate; load clears
+    `bankKeybind` if it equals `keybind` or `deKeybind`).
+16. When the bank opens, marked items in the bags are **deposited automatically** (setting `autoDeposit`;
+    manual: the Banking tab's Deposit button or `/bplan deposit`). Items marked while the bank is open go in
+    right away (with `autoDeposit`). Into the **character's own bank** only (never the warband bank).
+17. **Banking tab** of the list window: every bank mark, no value column (the total line counts the items in
+    the bags), a Deposit button (enabled only at the bank). Always shown.
+18. Chat summary after depositing (`announceDeposit`); a full bank / leftover items are **always** reported.
+
+### Settings pages (added after v1.4.1)
+
+19. The settings are split into **pages** (the user found one long page unwieldy): the main BagPlanner page
+    (general options, updates, credit) and a page per plan below it in the AddOns list: **Vendoring**,
+    **Disenchanting**, **Banking**. Requirement 7 still holds: every option is found by the Options search.
+
 ## Core design decisions
 
 - **Identity = item GUID** (`C_Item.GetItemGUID(ItemLocation)`). Unique per item instance/stack, stable
@@ -132,10 +153,29 @@ still be on VendorPlanner data:
   - Items whose sale opens a confirmation popup (`Compat.GetSellBlockReason`: refundable purchase,
     loot trade timer) are skipped once per visit, stay marked, and get a chat note. Never sell through a popup.
   - Only carried bags (`Compat.CARRIED_BAGS`: backpack, 4 bags, reagent bag) are sold from. Banked marked items stay marked.
-- **Mark sets** (`Core.lua`): `ns.SellMarks` (`char.marks`) and `ns.DisenchantMarks` (`char.deMarks`), one
-  `MarkSet` class (cached count, `Mark/Unmark/Toggle/IsMarked/IsSlotMarked/IndexInBags/PruneMissing`, a
-  `validate(bag, slot, info)` hook). The original `VP:*` methods are the sell set and are what `Seller.lua`
-  uses; the Seller only ever sees sale marks, so a disenchant mark can never be sold.
+- **Mark sets** (`Core.lua`): `ns.SellMarks` (`char.marks`), `ns.DisenchantMarks` (`char.deMarks`) and
+  `ns.BankMarks` (`char.bankMarks`), one `MarkSet` class (cached count,
+  `Mark/Unmark/Toggle/IsMarked/IsSlotMarked/IndexInBags/PruneMissing`, a `validate(bag, slot, info)` hook;
+  `Mark` unmarks the GUID in every other set). The original `VP:*` methods are the sell set and are what
+  `Seller.lua` uses; the Seller only ever sees sale marks, so a disenchant or bank mark can never be sold.
+- **Deposit safety** (`Depositor.lua`):
+  - Items are moved with `C_Container.PickupContainerItem(bag, slot)` + `PickupContainerItem(bankBag, bankSlot)`
+    + `ClearCursor()` (Baganator's bank transfer pattern), **never `UseContainerItem`**: with another window
+    open that would trade / mail / use / equip the item. Worst case here: the bank refuses it and
+    `ClearCursor` returns it to its slot.
+  - Moves only while `ns.bankOpen`, out of combat, with an **empty cursor** (never disturb a dragged item)
+    and **no spell cursor** (`SpellIsTargeting()`): picking an item up then is a click on it and would cast
+    the waiting spell (Disenchant, an enchant) on the marked item. **Never relax these.**
+  - Only from carried bags, only into `Compat.DEPOSIT_BAGS` (character bank tabs; no warband / reagent bank).
+    Target choice per item: a bank stack of the same item it fits on whole, else an empty slot in a
+    general bag (bag family 0), else a bank stack with some room. A target slot is reserved for ~1s after a move.
+  - Session like the Seller: ticker 0.2s, ≤4 moves/tick, re-send after ~1s (≤10 attempts/item), stop after
+    ~8s without progress (hard stop ~5 min); "every item still to go has no room" ends it at once (bank full),
+    unless the bank reads 0 slots (may still be loading: waits for the stall stop).
+  - A mark is removed when its GUID **leaves the carried bags while the bank is open** (by us or by hand; a
+    stack merged onto a bank stack loses its GUID, so "gone" is the test, not "found in the bank"). Plus
+    `DropBanked`: at bank open (with bank marks) and close, marks whose GUID is in a bank bag are removed.
+    After `BANKFRAME_CLOSED`, moves still in flight (locked) are re-checked 1.5s later.
 - **Disenchant safety** (`DisenchantList.lua`): casting is protected, so the button is our own
   `SecureActionButtonTemplate` (`type=spell`, `spell`=Disenchant name, `target-bag`/`target-slot`; the
   pattern EllesmereUIBags uses on Forever). Rules:
@@ -160,6 +200,14 @@ still be on VendorPlanner data:
 - Uses `Settings.RegisterVerticalLayoutCategory` + `RegisterProxySetting` + `Settings.CreateCheckbox` /
   `CreateSettingsButtonInitializer(..., addSearchTags=true)` so everything is searchable. A *canvas* layout
   (`RegisterCanvasLayoutCategory`) is NOT searchable — don't go back to it.
+- **Pages** = vertical layout **subcategories** (`Settings.RegisterVerticalLayoutSubcategory(category, name)`,
+  searchable like the main page; the pattern SkillUpForever / ShortestPathForever / MapWise use on Forever).
+  Only the root is passed to `RegisterAddOnCategory`. A plan's settings (its keybind included) go on its own
+  page; general ones on the main page. Settings for a page are registered with that page's category
+  (`Proxy(page, ...)`). The credit row stays the **last row of the main page**. Without the subcategory API
+  (`Page()` fallback) the pages become sections of one long main page. Opening a subpage from code
+  (`Settings.OpenToCategory(subcategory:GetID())`) is not used: SkillUpForever notes the client may refuse it
+  on Forever; `ns.OpenSettings` opens the main page (works).
 - The keybind row is a custom template created with `Settings.CreateSettingInitializer`, pattern copied from
   LFGForever (works on this client). **Taint rules**: custom row templates inherit no Blizzard *row*
   template/mixin and declare no XML scripts; never use `CreateKeybindingEntryInitializer` (taints the
@@ -171,17 +219,20 @@ still be on VendorPlanner data:
 
 ## Performance rules
 
-- Zero work while idle: no OnUpdate, no BAG_UPDATE listeners, no tickers outside a sale. (Exceptions that
-  only run while the user interacts: minimap button OnUpdate while dragging; the list window listens to
-  `BAG_UPDATE_DELAYED`/`GET_ITEM_INFO_RECEIVED` only while shown; the disenchant watcher listens to
-  `UNIT_SPELLCAST_*`/`UI_ERROR_MESSAGE`/`CURRENT_SPELL_CAST_CHANGED` only while a cast is pending or, after a
-  click, while the Disenchanting tab is shown.)
+- Zero work while idle: no OnUpdate, no BAG_UPDATE listeners, no tickers outside a sale or a deposit.
+  (Exceptions that only run while the user interacts: minimap button OnUpdate while dragging; the list
+  window listens to `BAG_UPDATE_DELAYED`/`GET_ITEM_INFO_RECEIVED` only while shown; the disenchant watcher
+  listens to `UNIT_SPELLCAST_*`/`UI_ERROR_MESSAGE`/`CURRENT_SPELL_CAST_CHANGED` only while a cast is pending
+  or, after a click, while the Disenchanting tab is shown.) Bank open/close does nothing without bank marks.
+  During a deposit the bank scan reads item IDs only (`GetContainerItemID`); `GetContainerItemInfo` only
+  for bank stacks of a stackable item that is waiting to go in.
 - The tooltip advice is cached per hovered GUID for 2s (bag tooltips refresh several times a second).
 - `ns.FireMarksChanged` is coalesced to one call on the next frame (keypress / selling many items = one refresh).
 - Baganator refreshes are requested with `{ RefreshReason.ItemWidgets }` only. The default reasons include
   `Searches`, which re-categorizes + re-layouts the whole category view (a visible hitch on every keypress).
-- Each mark set caches its count; every hot path (`IsSlotMarked`, overlays, Baganator widgets, `MERCHANT_SHOW`)
-  returns immediately when nothing is marked. Overlays use `ns.GetSlotMark` (one GUID lookup for both sets).
+- Each mark set caches its count; every hot path (`IsSlotMarked`, overlays, Baganator widgets, `MERCHANT_SHOW`,
+  `BANKFRAME_OPENED`) returns immediately when nothing is marked. Overlays use `ns.GetSlotMark` (one GUID
+  lookup for all sets).
 - GUID lookups reuse one `ItemLocation` object (`scratchLoc`) and check `GetContainerItemID` first
   (empty slots skip the GUID call).
 - Bag overlays piggy-back on Blizzard's own container refresh hooks (`Compat.ForEachBagFrame`: bag
@@ -196,20 +247,22 @@ still be on VendorPlanner data:
 | File | Responsibility |
 |---|---|
 | `Legacy/VendorPlanner/` | Saved-data stub for the old name (see Renamed). Shipped as top-level `VendorPlanner`. |
-| `BagPlanner.toc` | Metadata, SavedVariables, supported clients (`## Interface`), load order (Compat → Core → Disenchant → Visuals → Hover → Seller → ListWindow → SellList → DisenchantList → Minimap → ChangelogData → Changelog → Settings.xml → Settings.lua). |
-| `Compat.lua` | Per-client differences (see Multi-client design), incl. `CreatePanelFrame` (modern `DefaultPanelFlatTemplate` window or classic fallback, used by the list and What's new windows), `CreateTab`/`SetTabText`/`SetTabSelected`/`TabSpacing` (`PanelTabButtonTemplate` tabs or plain buttons). Loaded first; no events, no frames at load. |
-| `Core.lua` | DB init/defaults, GUID helpers, `MarkSet` + `ns.SellMarks`/`ns.DisenchantMarks`, sale mark API (`VP:Mark/Unmark/Toggle/IsMarked/IsSlotMarked/IndexMarkedInBags`), `VP:FindInBags/Prune/ClearAll`, `ns.GetSlotMark`, event bus (`ns.RegisterEvent`), `ns.OnMarksChanged`, slash commands (`ns.RunCommand`). |
+| `BagPlanner.toc` | Metadata, SavedVariables, supported clients (`## Interface`), load order (Compat → Core → Disenchant → Visuals → Hover → Seller → Depositor → ListWindow → SellList → DisenchantList → BankList → Minimap → ChangelogData → Changelog → Settings.xml → Settings.lua). |
+| `Compat.lua` | Per-client differences (see Multi-client design), incl. `DEPOSIT_BAGS` (the character bank part of `BANK_BAGS`: what deposits go into), `CreatePanelFrame` (modern `DefaultPanelFlatTemplate` window or classic fallback, used by the list and What's new windows), `CreateTab`/`SetTabText`/`SetTabSelected`/`TabSpacing` (`PanelTabButtonTemplate` tabs or plain buttons). Loaded first; no events, no frames at load. |
+| `Core.lua` | DB init/defaults, GUID helpers, `ns.IsCarriedBag`, `MarkSet` + `ns.SellMarks`/`ns.DisenchantMarks`/`ns.BankMarks`, sale mark API (`VP:Mark/Unmark/Toggle/IsMarked/IsSlotMarked/IndexMarkedInBags`), `VP:FindInBags/Prune/ClearAll`, `ns.GetSlotMark`, event bus (`ns.RegisterEvent`), `ns.OnMarksChanged`, slash commands (`ns.RunCommand`). |
 | `Disenchant.lua` | No frames/events: `ns.KnowsDisenchant`, `ns.IsDisenchantEnabled/SetDisenchantEnabled`, `ns.IsDisenchantableLink` (quick) / `ns.CheckDisenchantable` (mark-time validate), Auctionator prices `ns.GetDisenchantValue`, `ns.GetAdvice`, `ns.GetDisenchantBreakdown` (reads Auctionator's internal disenchant tables defensively: Classic `Constants.DisenchantingProbability`, Retail `Enchant.DE_TABLE`; any surprise = no breakdown). |
-| `Visuals.lua` | Tooltip lines (`ns.DecorateTooltip`: marked line, hint, disenchant breakdown, advice; `ns.DecorateItemTooltip`: breakdown + advice on every other item tooltip), coin / Disenchant-icon overlay on Blizzard bag buttons, Baganator corner widgets `vendorplanner_marked` + `vendorplanner_disenchant`. |
-| `Hover.lua` | Item tooltip routing (bag item in `GameTooltip` vs any other item), hover state, two scoped override bindings (`ns.SyncBinding`; the disenchant one only while planning is on), `ns.ToggleHovered` / `ns.ToggleHoveredDisenchant`. |
+| `Visuals.lua` | Tooltip lines (`ns.DecorateTooltip`: marked line, hint, disenchant breakdown, advice; `ns.DecorateItemTooltip`: breakdown + advice on every other item tooltip), coin / Disenchant-icon / bank-purse (`ns.BANK_ICON` = `Interface\Minimap\Tracking\Banker`) overlay on Blizzard bag buttons, Baganator corner widgets `vendorplanner_marked` + `vendorplanner_disenchant` + `bagplanner_bank`. |
+| `Hover.lua` | Item tooltip routing (bag item in `GameTooltip` vs any other item), hover state, three scoped override bindings (`ns.SyncBinding`; the disenchant one only while planning is on, the bank one only for a carried item), `ns.ToggleHovered` / `ns.ToggleHoveredDisenchant` / `ns.ToggleHoveredBank` (at the bank: deposits at once). |
 | `Seller.lua` | Merchant session / selling loop (sale marks only). |
-| `ListWindow.lua` | `ns.ListWindow`: the one list window, a tab per mark set (`:AddTab(spec)`, `:Open(key)`, `:Toggle(key)`, `:Summary(key)`). Rows `Nx [icon][link] value` + total, vertical resize, saved position (`db.listWindow`, `db.listTab`), right-click unmark, bag events only while shown, combat rule for secure tabs. Tab spec fields documented in the file header. |
+| `Depositor.lua` | Bank session / deposit loop (bank marks only; see Deposit safety). `ns.Depositor:Start(manual)`, `:IsRunning()`, `:OnItemMarked()`. |
+| `ListWindow.lua` | `ns.ListWindow`: the one list window, a tab per mark set (`:AddTab(spec)`, `:Open(key)`, `:Toggle(key)`, `:Summary(key)`). Rows `Nx [icon][link] value` + total, vertical resize, width grows to fit the tabs (at least 360), saved position (`db.listWindow`, `db.listTab`), right-click unmark, bag events only while shown, combat rule for secure tabs. Tab spec fields documented in the file header (`valueOf` optional, `totalText`). |
 | `SellList.lua` | Vendoring tab spec (`ns.ToggleSellList`, `ns.ToggleListWindow`, `ns.GetSellSummary`). |
 | `DisenchantList.lua` | Disenchanting tab spec (`ns.ToggleDisenchantList`, `ns.GetDisenchantSummary`), the secure Disenchant button (built the first time the tab shows) + cast watcher (see Disenchant safety). |
-| `Minimap.lua` | Minimap button (`ns.UpdateMinimapButton`): left = list window (last tab), Ctrl = Disenchanting tab (shown when planning is on), right = settings, Shift = what's new, drag = `db.minimapAngle`. |
+| `BankList.lua` | Banking tab spec (`ns.ToggleBankList`, `ns.GetBankSummary`): no value column, Deposit button (ordinary, not secure). |
+| `Minimap.lua` | Minimap button (`ns.UpdateMinimapButton`): left = list window (last tab), Ctrl = Disenchanting tab (shown when planning is on), Alt = Banking tab, right = settings, Shift = what's new, drag = `db.minimapAngle`. |
 | `ChangelogData.lua` | **GENERATED** from `CHANGELOG.md` by `tools/make_changelog.py`. Never edit by hand. |
 | `Changelog.lua` | What's new window (`ns.ShowChangelog/ToggleChangelog`): version list left, notes right; after an update: one chat line, or the window if the user opted in (`showWhatsNew`, default **off** by user choice; `db.lastSeenVersion`). |
-| `Settings.xml` / `Settings.lua` | Row templates + mixins, settings category, `ns.OpenSettings`. |
+| `Settings.xml` / `Settings.lua` | Row templates + mixins, settings category + its pages (Vendoring, Disenchanting, Banking), `ns.OpenSettings`. |
 | `.pkgmeta`, `.github/workflows/release.yml`, `CHANGELOG.md`, `RELEASING.md` | CurseForge packaging/release (how-to: `RELEASING.md`). |
 | `tools/make_logo.py` | Dependency-free logo generator (SDF shapes, writes PNG/TGA by hand). Edit the design there and rerun `python tools/make_logo.py`; never hand-edit the outputs. |
 | `media/logo.tga` | 64x64 32-bit TGA in-game icon (`## IconTexture`, path without extension). Shipped. |
@@ -223,16 +276,16 @@ Shared state lives on the addon namespace `ns`; `_G.BagPlanner` exposes the `VP`
 
 ## Saved data
 
-- `BagPlannerDB` (account): `keybind` (string, `""` = disabled), `deKeybind`, `autoSell`, `announce`, `showOverlay`, `showHint`, `showAdvice`, `showBreakdown`, `showMinimap`, `showWhatsNew`;
-  UI state (no settings row): `minimapAngle`, `listWindow`, `listTab`, `changelogWindow`, `lastSeenVersion`.
-- `BagPlannerCharDB` (per character): `marks[guid]` (for sale) and `deMarks[guid]` (for disenchanting), both
-  `{ itemID, link, count, markedAt }`; `disenchant` (nil = automatic, see requirement 9).
-  `link`/`count` are display-only (refreshed when listing/selling); the GUID key is the source of truth.
-- New settings: add to `ns.DEFAULTS` (Core.lua) and a `Proxy(...)` row in Settings.lua.
+- `BagPlannerDB` (account): `keybind` (string, `""` = disabled), `deKeybind`, `bankKeybind`, `autoSell`, `announce`, `autoDeposit`, `announceDeposit`, `showOverlay`, `showHint`, `showAdvice`, `showBreakdown`, `showMinimap`, `showWhatsNew`;
+  UI state (no settings row): `minimapAngle`, `listWindow`, `listTab` (`"sell"`/`"disenchant"`/`"bank"`), `changelogWindow`, `lastSeenVersion`.
+- `BagPlannerCharDB` (per character): `marks[guid]` (for sale), `deMarks[guid]` (for disenchanting) and
+  `bankMarks[guid]` (for the bank), all `{ itemID, link, count, markedAt }`; `disenchant` (nil = automatic, see requirement 9).
+  `link`/`count` are display-only (refreshed when listing/selling/depositing); the GUID key is the source of truth.
+- New settings: add to `ns.DEFAULTS` (Core.lua) and a `Proxy(page, ...)` row on the right page in Settings.lua.
 
 ## Slash commands
 
-`/bplan` or `/bagplanner` → list window (last tab; also `window`) · `settings`/`config`/`options` (settings) · `vendor` (Vendoring tab) · `disenchant`/`de` (Disenchanting tab) · `changelog` (what's new) · `sell` (at vendor) · `prune` (both sets; needs bank open, or `prune force`) · `clear` (both sets).
+`/bplan` or `/bagplanner` → list window (last tab; also `window`) · `settings`/`config`/`options` (settings) · `vendor` (Vendoring tab) · `disenchant`/`de` (Disenchanting tab) · `bank` (Banking tab) · `changelog` (what's new) · `sell` (at vendor) · `deposit` (at the bank) · `prune` (all sets; needs bank open, or `prune force`) · `clear` (all sets).
 
 ## Releasing (CurseForge)
 
@@ -273,3 +326,9 @@ renders the selected version from pooled font strings.
   (icon, sale mark swapped), Disenchanting tab button disenchants one per click and drops the mark, an item
   needing more skill is skipped with a note, sort bags while the list is open (button re-targets), enter
   combat with the list open (closes, reopens), non-enchanter: no DE key/advice unless ticked.
+  Bank: `N` marks (purse icon, other mark swapped), open the bank → marked items go in (stackables onto a
+  matching bank stack), chat summary; mark one while the bank is open → goes in at once; bank full → items
+  stay marked + note; auto-deposit off → Deposit button / `/bplan deposit`; hover a bank item → no `N`
+  binding; drag an item while the deposit runs (not disturbed); Retail: nothing goes to the warband bank.
+  Settings: the three pages show under BagPlanner, search finds options on each page, the three keys refuse
+  each other's key. List window: three tabs fit (window widens), rows follow the width.

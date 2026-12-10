@@ -1,17 +1,22 @@
 -- BagPlanner: Visuals
--- Tooltip lines, coin / disenchant overlay on default Blizzard bag slots, Baganator corner widgets.
+-- Tooltip lines, coin / disenchant / bank overlay on default Blizzard bag slots, Baganator corner widgets.
 -- Performance: when nothing is marked, no GUID lookups happen at all.
 
 local _, ns = ...
 local VP = ns.VP
-local SellMarks, DisenchantMarks = ns.SellMarks, ns.DisenchantMarks
+local SellMarks, DisenchantMarks, BankMarks = ns.SellMarks, ns.DisenchantMarks, ns.BankMarks
 
 local COIN_ICON = "Interface\\Buttons\\UI-GroupLoot-Coin-Up"
 local DE_ICON = 136244 -- the Disenchant spell's icon (Spell_Holy_RemoveCurse); a file ID every client has
 local DE_TEXCOORD = 0.08 -- trims the icon's own border so it reads at 16px
 local DE_COLOR = "|cffc080ff"
+local BANK_ICON = "Interface\\Minimap\\Tracking\\Banker" -- the banker purse (minimap tracking); both clients
+ns.BANK_ICON = BANK_ICON
+local BANK_COLOR = "|cff66bbff"
 local MARKED_LINE = "|T" .. COIN_ICON .. ":0|t |cffff7f3fMarked for sale (BagPlanner)|r"
 local DE_MARKED_LINE = "|T" .. DE_ICON .. ":0|t " .. DE_COLOR .. "Marked for disenchanting (BagPlanner)|r"
+local BANK_MARKED_LINE = "|T" .. BANK_ICON .. ":0|t " .. BANK_COLOR .. "Marked for the bank (BagPlanner)|r"
+local HINT_GRAY = 0.6
 local ADVICE_TTL = 2 -- seconds an advice stays cached while the same item is hovered
 
 local GetContainerItemInfo = C_Container.GetContainerItemInfo
@@ -119,34 +124,62 @@ function ns.DecorateItemTooltip(tooltip, link)
     if AddDisenchantInfo(tooltip, ns.db, link, link, 1, quality) then tooltip:Show() end
 end
 
+local function AddMarkedLine(tooltip, line, key, hasKey)
+    tooltip:AddLine(line)
+    if hasKey then tooltip:AddLine("Press " .. KeyText(key) .. " to unmark", HINT_GRAY, HINT_GRAY, HINT_GRAY) end
+end
+
+-- The hint line, from the keys that apply to the hovered item (reused tables: no garbage per refresh).
+-- One key: "BagPlanner: press V to mark for sale". More: "BagPlanner: V to sell, X to disenchant, N to bank".
+local hintKeys, hintVerbs, hintGoals, hintParts = {}, {}, {}, {}
+local function AddHint(tooltip, n)
+    local text
+    if n == 1 then
+        text = ("BagPlanner: press %s to mark for %s"):format(hintKeys[1], hintGoals[1])
+    else
+        for i = 1, n do hintParts[i] = hintKeys[i] .. " to " .. hintVerbs[i] end
+        text = "BagPlanner: " .. table.concat(hintParts, ", ", 1, n)
+    end
+    tooltip:AddLine(text, HINT_GRAY, HINT_GRAY, HINT_GRAY)
+end
+
 function ns.DecorateTooltip(tooltip, guid, bag, slot)
     local db = ns.db
     if not db then return end
     local deOn = ns.IsDisenchantEnabled()
-    local key, deKey = db.keybind, db.deKeybind
+    local key, deKey, bankKey = db.keybind, db.deKeybind, db.bankKeybind
     local hasKey = key and key ~= ""
     local hasDEKey = deOn and deKey and deKey ~= "" and deKey ~= key
+    local hasBankKey = bankKey and bankKey ~= "" and bankKey ~= key and bankKey ~= deKey
     -- Container info only when something below needs it (disenchant planning on).
     local info = deOn and bag and GetContainerItemInfo(bag, slot) or nil
     local added = false
 
     if VP:IsMarked(guid) then
-        tooltip:AddLine(MARKED_LINE)
-        if hasKey then tooltip:AddLine("Press " .. KeyText(key) .. " to unmark", 0.6, 0.6, 0.6) end
+        AddMarkedLine(tooltip, MARKED_LINE, key, hasKey)
+        added = true
+    elseif BankMarks:IsMarked(guid) then
+        AddMarkedLine(tooltip, BANK_MARKED_LINE, bankKey, hasBankKey)
         added = true
     elseif deOn and DisenchantMarks:IsMarked(guid) then
-        tooltip:AddLine(DE_MARKED_LINE)
-        if hasDEKey then tooltip:AddLine("Press " .. KeyText(deKey) .. " to unmark", 0.6, 0.6, 0.6) end
+        AddMarkedLine(tooltip, DE_MARKED_LINE, deKey, hasDEKey)
         added = true
     elseif db.showHint then
-        local canDE = hasDEKey and info and ns.IsDisenchantableLink(info.hyperlink, info.quality)
-        if hasKey and canDE then
-            tooltip:AddLine(("BagPlanner: %s to sell, %s to disenchant"):format(KeyText(key), KeyText(deKey)),
-                0.6, 0.6, 0.6)
-            added = true
-        elseif hasKey or canDE then
-            tooltip:AddLine(hasKey and ("BagPlanner: press " .. KeyText(key) .. " to mark for sale")
-                or ("BagPlanner: press " .. KeyText(deKey) .. " to mark for disenchanting"), 0.6, 0.6, 0.6)
+        local n = 0
+        if hasKey then
+            n = n + 1
+            hintKeys[n], hintVerbs[n], hintGoals[n] = KeyText(key), "sell", "sale"
+        end
+        if hasDEKey and info and ns.IsDisenchantableLink(info.hyperlink, info.quality) then
+            n = n + 1
+            hintKeys[n], hintVerbs[n], hintGoals[n] = KeyText(deKey), "disenchant", "disenchanting"
+        end
+        if hasBankKey and ns.IsCarriedBag(bag) then -- an item in the bank is there already
+            n = n + 1
+            hintKeys[n], hintVerbs[n], hintGoals[n] = KeyText(bankKey), "bank", "the bank"
+        end
+        if n > 0 then
+            AddHint(tooltip, n)
             added = true
         end
     end
@@ -169,6 +202,10 @@ local function SetIcon(tex, kind)
         tex:SetTexture(DE_ICON)
         tex:SetTexCoord(DE_TEXCOORD, 1 - DE_TEXCOORD, DE_TEXCOORD, 1 - DE_TEXCOORD)
         tex:SetSize(15, 15)
+    elseif kind == "bank" then
+        tex:SetTexture(BANK_ICON)
+        tex:SetTexCoord(0, 1, 0, 1)
+        tex:SetSize(16, 16)
     else
         tex:SetTexture(COIN_ICON)
         tex:SetTexCoord(0, 1, 0, 1)
@@ -208,7 +245,7 @@ end
 local function OverlayState()
     if not (ns.db and ns.db.showOverlay) then return false, false end
     local deOn = DisenchantMarks.count > 0 and ns.IsDisenchantEnabled()
-    return SellMarks.count > 0 or deOn, deOn
+    return SellMarks.count > 0 or BankMarks.count > 0 or deOn, deOn
 end
 
 local function UpdateContainerFrame(frame)
@@ -275,7 +312,7 @@ local function RegisterBaganator()
             return tex
         end,
         { corner = "top_right", priority = 1 })
-    -- Same corner: an item is never marked for both.
+    -- Same corner for all three: an item is never in more than one mark set.
     baganator.RegisterCornerWidget("BagPlanner: marked for disenchanting", "vendorplanner_disenchant",
         function(_, details)
             if not (details and DisenchantMarks.count > 0) then return false end
@@ -284,6 +321,17 @@ local function RegisterBaganator()
         function(itemButton)
             local tex = itemButton:CreateTexture(nil, "OVERLAY")
             SetIcon(tex, "disenchant")
+            return tex
+        end,
+        { corner = "top_right", priority = 1 })
+    baganator.RegisterCornerWidget("BagPlanner: marked for the bank", "bagplanner_bank",
+        function(_, details)
+            if not (details and BankMarks.count > 0) then return false end
+            return BankMarks:IsMarked(details.guid)
+        end,
+        function(itemButton)
+            local tex = itemButton:CreateTexture(nil, "OVERLAY")
+            SetIcon(tex, "bank")
             return tex
         end,
         { corner = "top_right", priority = 1 })

@@ -55,23 +55,31 @@ end
 Compat.CARRIED_BAGS = CARRIED_BAGS
 
 -- Bank containers (only readable while the bank is open). Used to keep marks on banked items.
-local BANK_BAGS = {}
+-- DEPOSIT_BAGS: the part of it that marked items are deposited into: the character's own bank only
+-- (never the warband bank, which refuses soulbound items; never a reagent bank, reagents only).
+local BANK_BAGS, DEPOSIT_BAGS = {}, {}
 do
-    local seen = {}
+    local seen, seenDeposit = {}, {}
     if BagIndex.CharacterBankTab_1 then
         -- Modern bank (Forever and Retail 11.2+): character bank tabs, plus the warband bank on retail.
         AddNumbered(BANK_BAGS, seen, "CharacterBankTab_")
+        AddNumbered(DEPOSIT_BAGS, seenDeposit, "CharacterBankTab_")
         AddNumbered(BANK_BAGS, seen, "AccountBankTab_")
     else
         -- Older clients: bank container + bank bags right after the carried bags. The enum's bank bag
         -- values are unreliable there, so count from NUM_BAG_SLOTS (same as Syndicator does).
         AddUnique(BANK_BAGS, seen, BagIndex.Bank or BANK_CONTAINER or -1)
+        AddUnique(DEPOSIT_BAGS, seenDeposit, BagIndex.Bank or BANK_CONTAINER or -1)
         local first = (NUM_BAG_SLOTS or 4) + 1
-        for bag = first, first + (NUM_BANKBAGSLOTS or 6) - 1 do AddUnique(BANK_BAGS, seen, bag) end
+        for bag = first, first + (NUM_BANKBAGSLOTS or 6) - 1 do
+            AddUnique(BANK_BAGS, seen, bag)
+            AddUnique(DEPOSIT_BAGS, seenDeposit, bag)
+        end
         AddUnique(BANK_BAGS, seen, BagIndex.Reagentbank or REAGENTBANK_CONTAINER)
     end
 end
 Compat.BANK_BAGS = BANK_BAGS
+Compat.DEPOSIT_BAGS = DEPOSIT_BAGS
 
 ---------------------------------------------------------------------------
 -- Default bag frames (for the coin overlay)
