@@ -1,6 +1,6 @@
 ## Interface: 120107, 120105, 16001
 ## Title: BagPlanner
-## Notes: Plan ahead: hover an item in your bags, press a keybind to mark it, and it is sold automatically the next time you visit a vendor. Enchanters can mark items for disenchanting too, and see which earns more. Made with love by Miauwware.
+## Notes: Plan ahead: hover an item in your bags, press a keybind to mark it, and it is sold automatically the next time you visit a vendor, or put in your bank the next time you open it. Enchanters can mark items for disenchanting too, and see which earns more. Made with love by Miauwware.
 ## Author: Miauwware
 ## Version: @project-version@
 ## IconTexture: Interface\AddOns\BagPlanner\media\logo
@@ -15,9 +15,11 @@ Disenchant.lua
 Visuals.lua
 Hover.lua
 Seller.lua
+Depositor.lua
 ListWindow.lua
 SellList.lua
 DisenchantList.lua
+BankList.lua
 Minimap.lua
 ChangelogData.lua
 Changelog.lua

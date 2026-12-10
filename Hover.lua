@@ -1,7 +1,8 @@
 -- BagPlanner: Hover + keybinds
 -- Tracks which bag item (by GUID) the GameTooltip is showing, and binds the configured keys
--- (mark for sale; mark for disenchant, when disenchant planning is on) ONLY while such a tooltip
--- is visible (override bindings, out of combat). Outside of that the keys keep their normal function.
+-- (mark for sale; mark for disenchant, when disenchant planning is on; mark for the bank, for an
+-- item you carry) ONLY while such a tooltip is visible (override bindings, out of combat). Outside
+-- of that the keys keep their normal function.
 
 local _, ns = ...
 local VP = ns.VP
@@ -11,14 +12,17 @@ local InCombatLockdown = InCombatLockdown
 local GetItemLocation = C_Item.GetItemLocation
 
 local hoverGUID = nil
+local hoverCarried = false -- the hovered item is in a carried bag (not the bank)
 
 -- Insecure buttons the override bindings click. Not secure actions. Each owns its own binding.
 local markButton = CreateFrame("Button", "BagPlannerMarkButton", UIParent)
 markButton:Hide()
 local deMarkButton = CreateFrame("Button", "BagPlannerDisenchantMarkButton", UIParent)
 deMarkButton:Hide()
+local bankMarkButton = CreateFrame("Button", "BagPlannerBankMarkButton", UIParent)
+bankMarkButton:Hide()
 
-local boundKey, boundDEKey = nil, nil -- keys currently held as override bindings
+local boundKey, boundDEKey, boundBankKey = nil, nil, nil -- keys currently held as override bindings
 
 -- Points button's override binding at want (nil = none). Returns the key now bound.
 local function SyncOne(button, current, want)
@@ -31,15 +35,21 @@ end
 -- Bring the override bindings in line with the hover state.
 function ns.SyncBinding()
     if InCombatLockdown() then return end -- bindings are protected in combat
-    local want, wantDE = nil, nil
+    local want, wantDE, wantBank = nil, nil, nil
     if hoverGUID and ns.db then
         local key = ns.db.keybind
         if key and key ~= "" then want = key end
         local deKey = ns.db.deKeybind
         if deKey and deKey ~= "" and deKey ~= want and ns.IsDisenchantEnabled() then wantDE = deKey end
+        -- An item in the bank is there already: its tooltip leaves the bank key alone.
+        local bankKey = ns.db.bankKeybind
+        if hoverCarried and bankKey and bankKey ~= "" and bankKey ~= want and bankKey ~= wantDE then
+            wantBank = bankKey
+        end
     end
     boundKey = SyncOne(markButton, boundKey, want)
     boundDEKey = SyncOne(deMarkButton, boundDEKey, wantDE)
+    boundBankKey = SyncOne(bankMarkButton, boundBankKey, wantBank)
 end
 
 -- Deferred one frame so the clear -> refill on every tooltip refresh does not churn bindings.
@@ -73,8 +83,9 @@ local function OnGameTooltipItem(guid)
     if not guid then return false end
     local bag, slot = LocateBagItem(guid)
     if not bag then return false end
-    if hoverGUID ~= guid then
-        hoverGUID = guid
+    local carried = ns.IsCarriedBag(bag)
+    if hoverGUID ~= guid or hoverCarried ~= carried then
+        hoverGUID, hoverCarried = guid, carried
         QueueSync()
     end
     ns.DecorateTooltip(GameTooltip, guid, bag, slot)
@@ -83,7 +94,7 @@ end
 
 local function ClearHover()
     if hoverGUID then
-        hoverGUID = nil
+        hoverGUID, hoverCarried = nil, false
         QueueSync()
     end
 end
@@ -165,20 +176,27 @@ local function ToggleHoveredIn(set)
     else
         GameTooltip:SetBagItem(bag, slot)
     end
+    return state
 end
 
 function ns.ToggleHovered() ToggleHoveredIn(ns.SellMarks) end
 function ns.ToggleHoveredDisenchant()
     if ns.IsDisenchantEnabled() then ToggleHoveredIn(ns.DisenchantMarks) end
 end
+function ns.ToggleHoveredBank()
+    -- Marked while standing at the bank: it goes in right away (Depositor.lua decides).
+    if ToggleHoveredIn(ns.BankMarks) and ns.Depositor then ns.Depositor:OnItemMarked() end
+end
 
 markButton:SetScript("OnClick", ns.ToggleHovered)
 deMarkButton:SetScript("OnClick", ns.ToggleHoveredDisenchant)
+bankMarkButton:SetScript("OnClick", ns.ToggleHoveredBank)
 
 ns.RegisterEvent("PLAYER_REGEN_DISABLED", function()
     -- Fires just before lockdown: drop the overrides so they can't get stuck.
     ClearOverrideBindings(markButton)
     ClearOverrideBindings(deMarkButton)
-    boundKey, boundDEKey = nil, nil
+    ClearOverrideBindings(bankMarkButton)
+    boundKey, boundDEKey, boundBankKey = nil, nil, nil
 end)
 ns.RegisterEvent("PLAYER_REGEN_ENABLED", ns.SyncBinding)

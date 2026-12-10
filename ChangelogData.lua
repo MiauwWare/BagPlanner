@@ -6,6 +6,19 @@ local _, ns = ...
 -- Newest first. Blocks: { "h", title } | { "li", level, text } | { "p", text }.
 function ns.GetChangelogData()
 	return {
+		{ version = "Unreleased", date = nil, blocks = {
+			{ "h", "New" },
+			{ "li", 1, "|cffffd100Bank planning.|r Hover an item in your bags and press the bank key (default |cff8fd3ffN|r) to mark it for the bank. It gets a purse icon in your bags and in Baganator. The next time you open your bank, every marked item is put in by itself, and its mark is removed." },
+			{ "li", 2, "Items you mark while your bank is open go in right away." },
+			{ "li", 2, "Marked items go into your character's own bank (on Retail: not the warband bank), onto a matching stack where they fit." },
+			{ "li", 2, "If your bank is full, the items stay in your bags, still marked, and you get a chat note." },
+			{ "li", 2, "|cffffd100Banking tab|r in the BagPlanner window (Alt-click the minimap button, or |cff8fd3ff/bplan bank|r): every item marked for the bank, with a |cffffd100Deposit|r button for when auto-deposit is off. |cff8fd3ff/bplan deposit|r does the same at the bank." },
+			{ "li", 2, "Marking an item for the bank removes its mark for sale or for disenchanting, and the other way around." },
+			{ "li", 2, "If |cff8fd3ffN|r is already one of your BagPlanner keys, the bank key starts unbound: pick one in the settings." },
+			{ "h", "Improved" },
+			{ "li", 1, "|cffffd100The settings are split into pages.|r The general options stay on the BagPlanner page; Vendoring, Disenchanting and Banking each have their own page below it in the AddOns list. The Options search box still finds every option." },
+			{ "li", 1, "The BagPlanner window grows a little wider when its tabs need the room." },
+		} },
 		{ version = "v1.4.1", date = "2026-12-07", blocks = {
 			{ "h", "Fixed" },
 			{ "li", 1, "The disenchant breakdown and the vendor-or-disenchant advice now show on |cffffd100every|r item tooltip, not only on items in your bags and quest rewards: the trade window (yours and the other player's items), profession windows, the loot window, mail, merchants, your equipped items, chat links and more." },

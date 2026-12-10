@@ -71,20 +71,27 @@ addon thinks it is on. `/reload`, and check at least:
 - [ ] Mark several items, visit a vendor: everything marked is sold, chat summary is correct.
 - [ ] Buy back a sold item: it is **not** sold again at the next vendor.
 - [ ] `/reload` keeps the marks.
-- [ ] Minimap button: left-click BagPlanner window, Ctrl-click Disenchanting tab, right-click settings,
-      Shift-click what's new, drag works.
+- [ ] Minimap button: left-click BagPlanner window, Ctrl-click Disenchanting tab, Alt-click Banking tab,
+      right-click settings, Shift-click what's new, drag works.
 - [ ] BagPlanner window: both tabs (counts on the tabs, switching, the tab is remembered), rows, icons,
       total, resize, right-click to unmark. Disenchant planning off: no Disenchanting tab.
 - [ ] Disenchantable bag item tooltip: the materials (amount, chance, value) and the expected value.
 - [ ] The same disenchant info on items outside the bags: trade window (both sides), profession
       window, loot window, mail, merchant, an equipped item, a quest reward and a chat link.
+- [ ] Bank: hover a bag item, press the bank key (N): purse icon + tooltip line. Open the bank: the
+      marked items go in (a stackable one onto a matching bank stack), chat summary is correct, the marks
+      are gone. Mark an item while the bank is open: it goes in at once. Full bank: items stay marked,
+      chat note. Auto-deposit off: Banking tab's Deposit button and `/bplan deposit` work.
+- [ ] BagPlanner window with all three tabs: they fit (the window widens), rows use the full width.
 - [ ] `/bplan changelog` shows the new notes correctly.
-- [ ] Esc > Options > AddOns > BagPlanner opens; searching "sell" / "keybind" finds the settings;
-      typing in the search box works (no key swallowing).
+- [ ] Esc > Options > AddOns > BagPlanner opens, with the Vendoring / Disenchanting / Banking pages below
+      it; searching "sell" / "keybind" / "bank" finds the settings on every page; typing in the search box
+      works (no key swallowing).
 - [ ] Enter combat while hovering a bag item: the key keeps its normal function.
 - [ ] Anything specific to the changes in this release.
 - [ ] Retail only: an item in the reagent bag is marked and sold; the coin icon shows in the combined
-      bags view; `/bplan prune` at the bank keeps marks on items in the bank and warband bank.
+      bags view; `/bplan prune` at the bank keeps marks on items in the bank and warband bank; items
+      marked for the bank go to the character bank, also with the warband bank tab selected.
 
 ## 4. Update the changelog
 
