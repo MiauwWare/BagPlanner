@@ -6,7 +6,7 @@ local _, ns = ...
 -- Newest first. Blocks: { "h", title } | { "li", level, text } | { "p", text }.
 function ns.GetChangelogData()
 	return {
-		{ version = "Unreleased", date = nil, blocks = {
+		{ version = "v1.5.0", date = "2026-12-10", blocks = {
 			{ "h", "New" },
 			{ "li", 1, "|cffffd100Bank planning.|r Hover an item in your bags and press the bank key (default |cff8fd3ffN|r) to mark it for the bank. It gets a purse icon in your bags and in Baganator. The next time you open your bank, every marked item is put in by itself, and its mark is removed." },
 			{ "li", 2, "Items you mark while your bank is open go in right away." },
