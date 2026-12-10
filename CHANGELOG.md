@@ -1,5 +1,22 @@
 # BagPlanner
 
+## Unreleased
+
+### New
+
+- **Bank planning.** Hover an item in your bags and press the bank key (default `N`) to mark it for the bank. It gets a purse icon in your bags and in Baganator. The next time you open your bank, every marked item is put in by itself, and its mark is removed.
+  - Items you mark while your bank is open go in right away.
+  - Marked items go into your character's own bank (on Retail: not the warband bank), onto a matching stack where they fit.
+  - If your bank is full, the items stay in your bags, still marked, and you get a chat note.
+  - **Banking tab** in the BagPlanner window (Alt-click the minimap button, or `/bplan bank`): every item marked for the bank, with a **Deposit** button for when auto-deposit is off. `/bplan deposit` does the same at the bank.
+  - Marking an item for the bank removes its mark for sale or for disenchanting, and the other way around.
+  - If `N` is already one of your BagPlanner keys, the bank key starts unbound: pick one in the settings.
+
+### Improved
+
+- **The settings are split into pages.** The general options stay on the BagPlanner page; *Vendoring*, *Disenchanting* and *Banking* each have their own page below it in the AddOns list. The Options search box still finds every option.
+- The BagPlanner window grows a little wider when its tabs need the room.
+
 ## v1.4.1 (2026-12-07)
 
 ### Fixed
