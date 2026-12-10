@@ -1,18 +1,21 @@
 -- BagPlanner: the list window
--- One window, one tab per mark set (Vendoring / Disenchanting, added by SellList.lua and
--- DisenchantList.lua). Each tab lists the items of its set:
+-- One window, one tab per mark set (Vendoring / Disenchanting / Banking, added by SellList.lua,
+-- DisenchantList.lua and BankList.lua). Each tab lists the items of its set:
 --   4x [Item]           31g 20s 10c
 --   ------------------------------
 --   Total               32g 40s 20c
 -- The frame is built on first open (nothing is created at load); a tab's own widgets (onCreate) the
--- first time that tab is shown. Listens to bag events only while shown.
+-- first time that tab is shown. Listens to bag events only while shown. The window is WIDTH wide, or
+-- wider when its tabs need the room.
 --
 -- Tab spec fields (* = required), for ns.ListWindow:AddTab(spec):
---   key*           "sell" / "disenchant": ns.db.listTab, ns.ListWindow:Open(key)
+--   key*           "sell" / "disenchant" / "bank": ns.db.listTab, ns.ListWindow:Open(key)
 --   label*         tab text (the mark count is added), icon (texture shown before it)
---   set*           the mark set listed (ns.SellMarks / ns.DisenchantMarks)
---   valueOf*       function(entry) -> copper, or nil = unknown (shown as "?", not in the total).
+--   set*           the mark set listed (ns.SellMarks / ns.DisenchantMarks / ns.BankMarks)
+--   valueOf        function(entry) -> copper, or nil = unknown (shown as "?", not in the total).
 --                  entry has guid, link, itemID, count, bag, slot, inBags.
+--                  Without valueOf the rows show no value, and the total line shows totalText.
+--   totalText(entries, total)  text right of totalLabel (default: the total in coins)
 --   isAvailable()  false = the tab is hidden (default: always shown)
 --   secure         the tab's widgets include a protected frame (see Combat below)
 --   emptyText, totalLabel ("Total"), notInBagsText, removeText (tooltip lines)
@@ -30,19 +33,19 @@
 local _, ns = ...
 local Compat = ns.Compat
 
-local WIDTH = 360
+local WIDTH = 360 -- the narrowest the window gets (wider when the tabs need it: FitWidth)
 local MIN_H, MAX_H, DEFAULT_H = 170, 800, 300
 local MAX_FOOTER = 34
 local ROW_H = 22
 local COUNT_W = 34
 local ICON_SIZE = 18
+local TAB_MARGIN = 12 -- room right of the last tab
 local GetItemIconByID = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
 local QUESTION_ICON = 134400 -- INV_Misc_QuestionMark
-local CONTENT_W = WIDTH - 12 - 32 -- scroll area: left margin, right margin incl. scroll bar
 local UNKNOWN_VALUE = "|cff808080?|r"
 local FRAME_NAME = "BagPlannerListFrame"
 
-local floor, max, min = math.floor, math.max, math.min
+local floor, ceil, max, min = math.floor, math.ceil, math.max, math.min
 local GetContainerItemInfo = C_Container.GetContainerItemInfo
 local CoinText = (C_CurrencyInfo and C_CurrencyInfo.GetCoinTextureString) or GetCoinTextureString
 local InCombatLockdown = InCombatLockdown
@@ -55,7 +58,13 @@ local current          -- the tab spec shown
 local rows = {}        -- row frame pool (shared by the tabs)
 local entries = {}     -- the shown tab's entries, built on refresh
 local reopenTab        -- key of the tab to open when combat ends
+local width = WIDTH    -- the window's width now
 local Refresh, QueueRefresh -- defined below
+
+-- The scroll area: the window minus its left margin and its right margin (incl. the scroll bar).
+local function ContentWidth()
+    return width - 12 - 32
+end
 
 local function Money(copper)
     return CoinText(copper or 0)
@@ -109,7 +118,7 @@ local function CollectEntries(spec, out)
             icon = icon or (GetItemIconByID and GetItemIconByID(mark.itemID)) or QUESTION_ICON,
             name = link and link:match("%[(.-)%]") or ("item:" .. tostring(mark.itemID)),
         }
-        e.value = spec.valueOf(e)
+        if spec.valueOf then e.value = spec.valueOf(e) end
         if pos and e.value then total = total + e.value end
         out[#out + 1] = e
     end
@@ -177,8 +186,9 @@ local function GetRow(i)
     local row = rows[i]
     if row then return row end
     row = CreateFrame("Frame", nil, frame.Content)
-    row:SetSize(CONTENT_W, ROW_H)
+    row:SetHeight(ROW_H)
     row:SetPoint("TOPLEFT", 0, -(i - 1) * ROW_H)
+    row:SetPoint("TOPRIGHT", 0, -(i - 1) * ROW_H) -- as wide as the scroll area (it follows the window)
 
     -- Alternating stripes + hover highlight across the whole row.
     if i % 2 == 0 then
@@ -241,7 +251,7 @@ end
 local function SetRow(row, e)
     local dim = not e.inBags
     row.Count:SetText(e.count .. "x")
-    row.Money:SetText(e.value and Money(e.value) or UNKNOWN_VALUE)
+    row.Money:SetText(e.value and Money(e.value) or (current.valueOf and UNKNOWN_VALUE or ""))
     row.Money:SetTextColor(1, 1, 1)
     SetMarker(row, false)
     local alpha = dim and 0.45 or 1
@@ -257,7 +267,7 @@ local function SetRow(row, e)
 
     local text = row.Item.Text
     local textW = text.GetUnboundedStringWidth and text:GetUnboundedStringWidth() or text:GetStringWidth()
-    local room = CONTENT_W - COUNT_W - 6 - ICON_SIZE - 5 - 10 - row.Money:GetStringWidth()
+    local room = ContentWidth() - COUNT_W - 6 - ICON_SIZE - 5 - 10 - row.Money:GetStringWidth()
     row.Item:SetWidth(ICON_SIZE + 5 + max(10, min(textW + 2, room)))
     row:Show()
 end
@@ -265,6 +275,26 @@ end
 ---------------------------------------------------------------------------
 -- Tabs
 ---------------------------------------------------------------------------
+
+local function ApplyResizeBounds()
+    if frame.SetResizeBounds then
+        frame:SetResizeBounds(width, MIN_H + MAX_FOOTER, width, MAX_H)
+    else
+        frame:SetMinResize(width, MIN_H + MAX_FOOTER)
+        frame:SetMaxResize(width, MAX_H)
+    end
+end
+
+-- The tabs hang below the window and must not stick out past it: three tabs with their counts need
+-- more than WIDTH. The window (and with it the rows) grows to fit them, and shrinks back to WIDTH.
+local function FitWidth(tabsWidth)
+    local w = max(WIDTH, ceil(tabsWidth))
+    if w == width then return end
+    width = w
+    frame:SetWidth(w)
+    frame.Content:SetWidth(ContentWidth())
+    ApplyResizeBounds()
+end
 
 -- Places the footer (band, separator, total) above the tab's own widgets.
 local function Layout(footerH)
@@ -307,6 +337,7 @@ local function UpdateTabs()
         end
     end
     local prev
+    local used = TAB_MARGIN -- width the tabs take, from the window's left edge
     for _, spec in ipairs(window.tabs) do
         local tab = spec.tabButton
         local shown = IsAvailable(spec)
@@ -316,15 +347,19 @@ local function UpdateTabs()
             tab:ClearAllPoints()
             if prev then
                 tab:SetPoint("TOPLEFT", prev, "TOPRIGHT", gap, 0)
+                used = used + gap
             else
                 tab:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", x, y)
+                used = used + x
             end
             prev = tab
             local icon = spec.icon and ("|T" .. spec.icon .. ":14:14:0:0:64:64:5:59:5:59|t ") or ""
             Compat.SetTabText(tab, ("%s%s (%d)"):format(icon, spec.label, spec.set:Count()))
             Compat.SetTabSelected(tab, spec == current)
+            used = used + tab:GetWidth()
         end
     end
+    FitWidth(used)
 end
 
 local function TabOnClick(tab)
@@ -361,7 +396,7 @@ function Refresh()
     frame.Empty:SetText(spec.emptyText or "")
     frame.Empty:SetShown(#entries == 0)
     frame.TotalLabel:SetText(spec.totalLabel or "Total")
-    frame.TotalMoney:SetText(Money(total))
+    frame.TotalMoney:SetText(spec.totalText and spec.totalText(entries, total) or Money(total))
 
     -- The tooltip may belong to a row whose item just changed (e.g. unmarked with the keybind).
     local owner = GameTooltip:IsShown() and GameTooltip:GetOwner()
@@ -404,7 +439,7 @@ local function RestorePosition()
     else
         frame:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
     end
-    frame:SetSize(WIDTH, max(MIN_H + MAX_FOOTER, min(MAX_H, saved.height or DEFAULT_H)))
+    frame:SetSize(width, max(MIN_H + MAX_FOOTER, min(MAX_H, saved.height or DEFAULT_H)))
 end
 
 local function CreateWindow()
@@ -416,12 +451,7 @@ local function CreateWindow()
     frame:EnableMouse(true)
     frame:SetMovable(true)
     frame:SetResizable(true)
-    if frame.SetResizeBounds then
-        frame:SetResizeBounds(WIDTH, MIN_H + MAX_FOOTER, WIDTH, MAX_H)
-    else
-        frame:SetMinResize(WIDTH, MIN_H + MAX_FOOTER)
-        frame:SetMaxResize(WIDTH, MAX_H)
-    end
+    ApplyResizeBounds()
     frame:RegisterForDrag("LeftButton")
     frame:SetScript("OnDragStart", frame.StartMoving)
     frame:SetScript("OnDragStop", function(f)
@@ -433,7 +463,7 @@ local function CreateWindow()
     local scroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 12, -(frame.insetTop + 10))
     local content = CreateFrame("Frame", nil, scroll)
-    content:SetSize(CONTENT_W, 1)
+    content:SetSize(ContentWidth(), 1)
     scroll:SetScrollChild(content)
     frame.Scroll, frame.Content = scroll, content
 

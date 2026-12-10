@@ -3,6 +3,9 @@
 Plan your vendor trip ahead of time. Hover an item in your bags, press a key, and that exact item
 is sold automatically the next time you open a vendor.
 
+Bank trips work the same way: mark an item with the bank key, and it goes into your bank the next time
+you open it.
+
 Enchanters can plan their disenchanting the same way: mark items with a second key, see whether
 vendoring or disenchanting earns more, and disenchant everything marked one click at a time.
 
@@ -21,6 +24,23 @@ enabled. The slash command is now `/bplan`.
    coin icon (default bags and Baganator).
 3. Press the key again on a marked item to unmark it.
 4. Talk to any vendor. Marked items are sold and their marks are removed.
+
+## Bank
+
+1. Hover an item in your bags and press the bank key (default **N**). The tooltip shows *Marked for the
+   bank*, and the slot gets a purse icon. Marking an item for the bank removes its mark for sale or for
+   disenchanting, and the other way around.
+2. Open your bank. Every marked item in your bags is put in, and its mark is removed. Items you mark while
+   the bank is open go in right away.
+3. The **Banking** tab of the BagPlanner window (Alt-click the minimap button, or `/bplan bank`) lists
+   everything marked for the bank. Its **Deposit** button (or `/bplan deposit` at the bank) puts them in by
+   hand, for when auto-deposit is off in the settings.
+
+- Items go into your character's own bank (on Retail: not the warband bank). A stack is put onto a
+  matching stack in your bank where it fits, otherwise into an empty slot.
+- If your bank is full, the items stay in your bags, still marked, and you get a chat note.
+- Only items you carry can be marked for the bank.
+- The bank key is N rather than B, because B opens and closes your bags.
 
 ## Disenchanting
 
@@ -76,19 +96,22 @@ advice and the list shows `?`.
 Esc → Options → AddOns → **BagPlanner**, or type `/bplan settings`. Every option also shows up in the
 Options search box.
 
-- Mark-for-sale keybind. Left-click the button, then press a key; Alt / Ctrl / Shift combinations work.
-  Right-click the button to unbind it. Mouse buttons can't be used, because WoW ignores mouse-button
-  bindings while the cursor is over your bags.
-- Keybind hint on unmarked item tooltips
-- Coin / disenchant icon on marked items
-- Auto-sell when a vendor opens
-- Chat summary after selling
-- Button to unmark everything
-- Disenchant planning on/off (per character), the mark-for-disenchant keybind, and the vendor-or-disenchant
-  tooltip advice
+The settings are split into pages: expand **BagPlanner** in the AddOns list to see them.
 
-In Baganator you can move or hide the icons under its icon-corner settings
-(the entries are called *BagPlanner: marked for sale* and *BagPlanner: marked for disenchanting*).
+- **BagPlanner** (general): keybind hint on unmarked item tooltips, icons on marked items, the minimap
+  button, a button to unmark everything, and what's new after an update.
+- **Vendoring**: the mark-for-sale keybind, auto-sell when a vendor opens, and a chat summary after selling.
+- **Disenchanting**: disenchant planning on/off (per character), the mark-for-disenchant keybind, and the
+  vendor-or-disenchant advice and breakdown on tooltips.
+- **Banking**: the mark-for-bank keybind, auto-deposit when the bank opens, and a chat summary after
+  depositing.
+
+To set a keybind, left-click its button, then press a key; Alt / Ctrl / Shift combinations work.
+Right-click the button to unbind it. The three keys must differ. Mouse buttons can't be used, because WoW
+ignores mouse-button bindings while the cursor is over your bags.
+
+In Baganator you can move or hide the icons under its icon-corner settings (the entries are called
+*BagPlanner: marked for sale*, *BagPlanner: marked for disenchanting* and *BagPlanner: marked for the bank*).
 
 ## Commands
 
@@ -98,10 +121,12 @@ In Baganator you can move or hide the icons under its icon-corner settings
 | `/bplan settings` | Open settings |
 | `/bplan vendor` | Open the BagPlanner window on its Vendoring tab |
 | `/bplan disenchant` | Open the BagPlanner window on its Disenchanting tab (or Ctrl-click the minimap button) |
+| `/bplan bank` | Open the BagPlanner window on its Banking tab (or Alt-click the minimap button) |
 | `/bplan changelog` | Show what's new in this and earlier versions (or Shift-click the minimap button) |
 | `/bplan sell` | Sell marked items now (at a vendor). Useful when auto-sell is off. |
+| `/bplan deposit` | Put the items marked for the bank in it now (at the bank). Useful when auto-deposit is off. |
 | `/bplan prune` | Remove marks for items you no longer have. Open your bank first, or use `/bplan prune force`. |
-| `/bplan clear` | Unmark everything (for sale and for disenchanting) |
+| `/bplan clear` | Unmark everything (for sale, for disenchanting and for the bank) |
 
 `/bagplanner` works too.
 

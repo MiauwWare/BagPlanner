@@ -1,6 +1,8 @@
 -- BagPlanner: Settings (Esc > Options > AddOns > BagPlanner)
 -- Built on Blizzard's vertical settings layout so every option shows up in the
 -- Options search box. Rows are created lazily by Blizzard (only when viewed).
+-- One main page (general options, updates, credit) and a page per plan below it in the AddOns list
+-- (vertical layout subcategories, just as searchable): Vendoring, Disenchanting, Banking.
 
 local _, ns = ...
 local VP = ns.VP
@@ -56,13 +58,25 @@ local function StopCapture(row)
     row:Refresh()
 end
 
+-- The mark keys (sale, disenchant, bank) must all differ. data.others: the other keys' settings,
+-- { { key = name in ns.db, name = "mark for ..." }, ... }.
+local function TakenBy(data, key)
+    if not (data.others and ns.db) then return nil end
+    for _, other in ipairs(data.others) do
+        if ns.db[other.key] == key then return other.name end
+    end
+    return nil
+end
+
 local function Capture(row, key)
     local data = row.data
-    -- The sale and disenchant keys must differ (data.otherKey / otherName: the other key's setting).
-    if data and data.otherKey and ns.db and ns.db[data.otherKey] == key then
-        ns.Print(("%s is already your %s key."):format(KeyText(key), data.otherName or "other"))
-    elseif data then
-        data.setting:SetValue(key)
+    if data then
+        local other = TakenBy(data, key)
+        if other then
+            ns.Print(("%s is already your %s key."):format(KeyText(key), other))
+        else
+            data.setting:SetValue(key)
+        end
     end
     StopCapture(row)
 end
@@ -153,7 +167,7 @@ end
 ---------------------------------------------------------------------------
 
 StaticPopupDialogs["BAGPLANNER_CLEAR_ALL"] = {
-    text = "Unmark all items marked by BagPlanner (for sale and for disenchanting) on this character?",
+    text = "Unmark all items marked by BagPlanner (for sale, for disenchanting and for the bank) on this character?",
     button1 = YES,
     button2 = NO,
     OnAccept = function() VP:ClearAll() end,
@@ -161,6 +175,24 @@ StaticPopupDialogs["BAGPLANNER_CLEAR_ALL"] = {
     whileDead = true,
     hideOnEscape = true,
 }
+
+-- The mark keys, in settings order. Each keybind row refuses the others' keys.
+local MARK_KEYS = {
+    { key = "keybind", name = "mark for sale" },
+    { key = "deKeybind", name = "mark for disenchant" },
+    { key = "bankKeybind", name = "mark for bank" },
+}
+
+local function OtherMarkKeys(dbKey)
+    local list = {}
+    for _, k in ipairs(MARK_KEYS) do
+        if k.key ~= dbKey then list[#list + 1] = k end
+    end
+    return list
+end
+
+local KEY_HOW = "Left-click, then press a key (Alt / Ctrl / Shift combinations work). "
+    .. "Escape or a click cancels, right-click unbinds."
 
 local category
 
@@ -170,9 +202,22 @@ local function BuildSettings()
     end
     local layout
     category, layout = Settings.RegisterVerticalLayoutCategory("BagPlanner")
+    local hasPages = Settings.RegisterVerticalLayoutSubcategory ~= nil
 
-    local function Proxy(key, varType, label, onSet)
-        return Settings.RegisterProxySetting(category, "BagPlanner_" .. key, varType, label, ns.DEFAULTS[key],
+    -- A page of its own below BagPlanner in the AddOns list. Without subcategories (not expected on
+    -- the supported clients) it becomes a section of the main page instead.
+    local function Page(name)
+        if hasPages then
+            local page, pageLayout = Settings.RegisterVerticalLayoutSubcategory(category, name)
+            if page and pageLayout then return page, pageLayout end
+            hasPages = false
+        end
+        layout:AddInitializer(CreateSettingsListSectionHeaderInitializer(name))
+        return category, layout
+    end
+
+    local function Proxy(page, key, varType, label, onSet)
+        return Settings.RegisterProxySetting(page, "BagPlanner_" .. key, varType, label, ns.DEFAULTS[key],
             function() return ns.db[key] end,
             function(value)
                 ns.db[key] = value
@@ -180,109 +225,142 @@ local function BuildSettings()
             end)
     end
 
-    -- Marking ---------------------------------------------------------------
-    layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Marking items"))
+    local function KeybindRow(page, pageLayout, dbKey, label, tooltip)
+        local setting = Proxy(page, dbKey, Settings.VarType.String, label, function(value)
+            ns.SyncBinding()
+            WarnIfBound(value)
+        end)
+        local data = Settings.CreateSettingInitializerData(setting, nil, tooltip)
+        data.others = OtherMarkKeys(dbKey)
+        pageLayout:AddInitializer(Settings.CreateSettingInitializer("BagPlannerKeybindRowTemplate", data))
+    end
 
-    local keybind = Proxy("keybind", Settings.VarType.String, "Mark for sale keybind", function(value)
-        ns.SyncBinding()
-        WarnIfBound(value)
-    end)
-    local keyData = Settings.CreateSettingInitializerData(keybind, nil,
-        "Hover an item in your bags and press this key to mark or unmark it for sale.\n\n"
-        .. "Left-click, then press a key (Alt / Ctrl / Shift combinations work). "
-        .. "Escape or a click cancels, right-click unbinds.\n\n"
-        .. "The key is only taken over while a bag item's tooltip is showing and you are out of combat; "
-        .. "the rest of the time it keeps its normal function.")
-    keyData.otherKey, keyData.otherName = "deKeybind", "mark for disenchant"
-    layout:AddInitializer(Settings.CreateSettingInitializer("BagPlannerKeybindRowTemplate", keyData))
+    -- Main page: General ---------------------------------------------------
+    layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("General"))
+
+    if hasPages then
+        layout:AddInitializer(Settings.CreateElementInitializer("BagPlannerTextRowTemplate",
+            { text = "Keybinds and options for each plan are on their own pages: expand BagPlanner in the "
+                .. "list on the left (Vendoring, Disenchanting, Banking)." }))
+    end
 
     Settings.CreateCheckbox(category,
-        Proxy("showHint", Settings.VarType.Boolean, "Show keybind hint on tooltips"),
+        Proxy(category, "showHint", Settings.VarType.Boolean, "Show keybind hint on tooltips"),
         "Adds a 'press <key> to mark' line to tooltips of unmarked bag items.")
 
     Settings.CreateCheckbox(category,
-        Proxy("showOverlay", Settings.VarType.Boolean, "Coin / disenchant icon on marked items", ns.RefreshVisuals),
-        "Shows a coin icon on bag slots marked for sale, and the Disenchant icon on slots marked for "
-        .. "disenchanting (default bags). In Baganator, use its icon corner settings.")
+        Proxy(category, "showOverlay", Settings.VarType.Boolean, "Icons on marked items", ns.RefreshVisuals),
+        "Shows a coin on bag slots marked for sale, the Disenchant icon on slots marked for disenchanting, "
+        .. "and a purse on slots marked for the bank (default bags). In Baganator, use its icon corner settings.")
 
     Settings.CreateCheckbox(category,
-        Proxy("showMinimap", Settings.VarType.Boolean, "Show minimap button", ns.UpdateMinimapButton),
+        Proxy(category, "showMinimap", Settings.VarType.Boolean, "Show minimap button", ns.UpdateMinimapButton),
         "Left-click the minimap button to open the list window, right-click for these settings, drag to move it.")
 
-    -- Selling ---------------------------------------------------------------
-    layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Selling"))
-
-    Settings.CreateCheckbox(category,
-        Proxy("autoSell", Settings.VarType.Boolean, "Auto-sell marked items at vendors"),
-        "Sell marked items as soon as you open a vendor. When off, type /bplan sell at a vendor.")
-
-    Settings.CreateCheckbox(category,
-        Proxy("announce", Settings.VarType.Boolean, "Chat summary after selling"),
-        "Print what was sold and for how much.")
-
-    layout:AddInitializer(CreateSettingsButtonInitializer("Sell list (Vendoring tab)", "Open sell list",
-        function() if ns.ToggleSellList then ns.ToggleSellList() end end,
-        "Open the list window on its Vendoring tab: every item marked for sale with its vendor value and "
-        .. "the total. Also: left-click the minimap button or type /bplan.", true))
+    layout:AddInitializer(CreateSettingsButtonInitializer("BagPlanner window", "Open window",
+        function() if ns.ToggleListWindow then ns.ToggleListWindow() end end,
+        "Open the list window: every marked item, with a tab per plan (Vendoring, Disenchanting, Banking). "
+        .. "Also: left-click the minimap button or type /bplan.", true))
 
     layout:AddInitializer(CreateSettingsButtonInitializer("Unmark all items", "Unmark all",
         function() StaticPopup_Show("BAGPLANNER_CLEAR_ALL") end,
-        "Remove every mark on this character, for sale and for disenchanting. Nothing is sold or disenchanted.", true))
+        "Remove every mark on this character: for sale, for disenchanting and for the bank. Nothing is sold, "
+        .. "disenchanted or moved.", true))
 
-    -- Disenchanting ---------------------------------------------------------
-    layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Disenchanting"))
+    -- Vendoring page --------------------------------------------------------
+    local sell, sellLayout = Page("Vendoring")
+
+    KeybindRow(sell, sellLayout, "keybind", "Mark for sale keybind",
+        "Hover an item in your bags and press this key to mark or unmark it for sale.\n\n"
+        .. KEY_HOW .. "\n\n"
+        .. "The key is only taken over while a bag item's tooltip is showing and you are out of combat; "
+        .. "the rest of the time it keeps its normal function.")
+
+    Settings.CreateCheckbox(sell,
+        Proxy(sell, "autoSell", Settings.VarType.Boolean, "Auto-sell marked items at vendors"),
+        "Sell marked items as soon as you open a vendor. When off, type /bplan sell at a vendor.")
+
+    Settings.CreateCheckbox(sell,
+        Proxy(sell, "announce", Settings.VarType.Boolean, "Chat summary after selling"),
+        "Print what was sold and for how much.")
+
+    sellLayout:AddInitializer(CreateSettingsButtonInitializer("Sell list (Vendoring tab)", "Open sell list",
+        function() if ns.ToggleSellList then ns.ToggleSellList() end end,
+        "Open the list window on its Vendoring tab: every item marked for sale with its vendor value and "
+        .. "the total. Also: left-click the minimap button or type /bplan vendor.", true))
+
+    -- Disenchanting page ----------------------------------------------------
+    local de, deLayout = Page("Disenchanting")
 
     -- Per character, and its default follows the profession (Disenchant.lua). Spells are not
     -- always known yet while the addon loads, so the default is looked up when it is needed.
-    local deEnabled = Settings.RegisterProxySetting(category, "BagPlanner_disenchant", Settings.VarType.Boolean,
+    local deEnabled = Settings.RegisterProxySetting(de, "BagPlanner_disenchant", Settings.VarType.Boolean,
         "Plan disenchanting (this character)", ns.KnowsDisenchant(),
         ns.IsDisenchantEnabled, ns.SetDisenchantEnabled)
     if type(deEnabled.GetDefaultValue) == "function" then
         function deEnabled:GetDefaultValue() return ns.KnowsDisenchant() end
     end
-    Settings.CreateCheckbox(category, deEnabled,
+    Settings.CreateCheckbox(de, deEnabled,
         "Mark items for disenchanting with their own key, see whether vendoring or disenchanting earns "
         .. "more, and disenchant marked items one click at a time from the disenchant list.\n\n"
         .. "Saved per character. On by default for characters that know Enchanting.")
 
-    local deKeybind = Proxy("deKeybind", Settings.VarType.String, "Mark for disenchant keybind", function(value)
-        ns.SyncBinding()
-        WarnIfBound(value)
-    end)
-    local deKeyData = Settings.CreateSettingInitializerData(deKeybind, nil,
+    KeybindRow(de, deLayout, "deKeybind", "Mark for disenchant keybind",
         "Hover an item in your bags and press this key to mark or unmark it for disenchanting. "
-        .. "Marking it for disenchanting removes a mark for sale, and the other way around.\n\n"
-        .. "Left-click, then press a key (Alt / Ctrl / Shift combinations work). "
-        .. "Escape or a click cancels, right-click unbinds. It must differ from the mark-for-sale key.\n\n"
-        .. "Like that key, it is only taken over while a bag item's tooltip is showing and you are out of "
+        .. "Marking it for disenchanting removes a mark for sale or for the bank, and the other way around.\n\n"
+        .. KEY_HOW .. " It must differ from your other BagPlanner keys.\n\n"
+        .. "Like those, it is only taken over while a bag item's tooltip is showing and you are out of "
         .. "combat, and only while disenchant planning is on.")
-    deKeyData.otherKey, deKeyData.otherName = "keybind", "mark for sale"
-    layout:AddInitializer(Settings.CreateSettingInitializer("BagPlannerKeybindRowTemplate", deKeyData))
 
-    Settings.CreateCheckbox(category,
-        Proxy("showAdvice", Settings.VarType.Boolean, "Vendor or disenchant advice on tooltips"),
-        "On disenchantable items in your bags, adds a line saying which earns more: selling it to a "
+    Settings.CreateCheckbox(de,
+        Proxy(de, "showAdvice", Settings.VarType.Boolean, "Vendor or disenchant advice on tooltips"),
+        "On disenchantable items, adds a line saying which earns more: selling it to a "
         .. "vendor, or disenchanting it and selling the materials.\n\n"
         .. "Disenchant values are Auctionator's estimate, based on its latest auction house scan. Without "
         .. "Auctionator, or before you have scanned, there is no advice.")
 
-    Settings.CreateCheckbox(category,
-        Proxy("showBreakdown", Settings.VarType.Boolean, "Show what items disenchant into"),
-        "On disenchantable items in your bags, lists the materials disenchanting gives: how many, the "
+    Settings.CreateCheckbox(de,
+        Proxy(de, "showBreakdown", Settings.VarType.Boolean, "Show what items disenchant into"),
+        "On disenchantable items, lists the materials disenchanting gives: how many, the "
         .. "chance of getting each, what each is worth on average, and the expected disenchant value.\n\n"
         .. "Chances and prices come from Auctionator (its disenchant tables and latest scan).")
 
-    layout:AddInitializer(CreateSettingsButtonInitializer("Disenchant list (Disenchanting tab)", "Open disenchant list",
+    deLayout:AddInitializer(CreateSettingsButtonInitializer("Disenchant list (Disenchanting tab)", "Open disenchant list",
         function() if ns.ToggleDisenchantList then ns.ToggleDisenchantList() end end,
         "Open the list window on its Disenchanting tab: every item marked for disenchanting with its "
         .. "estimated value. Its button disenchants them one per click. Also: Ctrl-click the minimap button "
         .. "or type /bplan disenchant.", true))
 
-    -- Updates --------------------------------------------------------------
+    -- Banking page ----------------------------------------------------------
+    local bank, bankLayout = Page("Banking")
+
+    KeybindRow(bank, bankLayout, "bankKeybind", "Mark for bank keybind",
+        "Hover an item in your bags and press this key to mark or unmark it for the bank. The next time "
+        .. "you open your bank, it is put in your character's bank (on Retail: not the warband bank). "
+        .. "Marking it for the bank removes a mark for sale or for disenchanting, and the other way around.\n\n"
+        .. KEY_HOW .. " It must differ from your other BagPlanner keys.\n\n"
+        .. "Like those, it is only taken over while the tooltip of an item you carry is showing and you are "
+        .. "out of combat.")
+
+    Settings.CreateCheckbox(bank,
+        Proxy(bank, "autoDeposit", Settings.VarType.Boolean, "Auto-deposit marked items at the bank"),
+        "Put marked items in your bank as soon as you open it, and items you mark while it is open right "
+        .. "away. When off, click Deposit on the Banking tab, or type /bplan deposit at the bank.")
+
+    Settings.CreateCheckbox(bank,
+        Proxy(bank, "announceDeposit", Settings.VarType.Boolean, "Chat summary after depositing"),
+        "Print how many marked items were put in your bank. A full bank is always reported.")
+
+    bankLayout:AddInitializer(CreateSettingsButtonInitializer("Bank list (Banking tab)", "Open bank list",
+        function() if ns.ToggleBankList then ns.ToggleBankList() end end,
+        "Open the list window on its Banking tab: every item marked for the bank. Its button deposits them "
+        .. "while your bank is open. Also: Alt-click the minimap button or type /bplan bank.", true))
+
+    -- Main page: Updates ----------------------------------------------------
     layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Updates"))
 
     Settings.CreateCheckbox(category,
-        Proxy("showWhatsNew", Settings.VarType.Boolean, "Show what's new after an update"),
+        Proxy(category, "showWhatsNew", Settings.VarType.Boolean, "Show what's new after an update"),
         "Open the What's new window once after BagPlanner is updated. Off by default: you then get a "
         .. "single chat line after an update, and /bplan changelog opens the window.")
 
@@ -291,11 +369,11 @@ local function BuildSettings()
         "Show the changes of the latest version and of every earlier version. Also: /bplan changelog, "
         .. "or Shift-click the minimap button.", true))
 
-    -- Credit ------------------------------------------------------------------
+    -- Credit (last row of the main page) --------------------------------------
     layout:AddInitializer(Settings.CreateElementInitializer("BagPlannerTextRowTemplate",
         { text = "|cffff80c0<3|r " .. ns.CREDIT }))
 
-    Settings.RegisterAddOnCategory(category)
+    Settings.RegisterAddOnCategory(category) -- the pages come with it
 end
 
 function ns.OnLoaded()

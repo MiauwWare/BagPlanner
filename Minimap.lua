@@ -1,6 +1,6 @@
 -- BagPlanner: Minimap button
--- Left-click: list window (last tab). Ctrl-click: its Disenchanting tab. Right-click: settings. Shift-click: what's new.
--- Drag: move around the minimap.
+-- Left-click: list window (last tab). Ctrl-click: its Disenchanting tab. Alt-click: its Banking tab.
+-- Right-click: settings. Shift-click: what's new. Drag: move around the minimap.
 -- No libraries; same look and placement maths as the common minimap button library.
 -- OnUpdate exists only while dragging.
 
@@ -85,9 +85,17 @@ local function OnEnter(self)
             end
         end
     end
+    local bankMarked, bankInBags = ns.GetBankSummary()
+    if bankMarked > 0 then -- no "nothing marked" line: most players never bank-plan
+        GameTooltip:AddLine(("%d item(s) to put in the bank"):format(bankInBags), 1, 1, 1)
+        if bankMarked > bankInBags then
+            GameTooltip:AddLine(("%d more marked but not in your bags"):format(bankMarked - bankInBags), 0.6, 0.6, 0.6)
+        end
+    end
     GameTooltip:AddLine(" ")
     GameTooltip:AddLine("|cffffd200Left-click|r  list window", 1, 1, 1)
     if deOn then GameTooltip:AddLine("|cffffd200Ctrl-click|r  disenchanting tab", 1, 1, 1) end
+    GameTooltip:AddLine("|cffffd200Alt-click|r  banking tab", 1, 1, 1)
     GameTooltip:AddLine("|cffffd200Right-click|r  settings", 1, 1, 1)
     GameTooltip:AddLine("|cffffd200Shift-click|r  what's new", 1, 1, 1)
     GameTooltip:AddLine("|cffffd200Drag|r  move button", 1, 1, 1)
@@ -128,6 +136,8 @@ local function Create()
             if ns.ToggleChangelog then ns.ToggleChangelog() end
         elseif IsControlKeyDown() then
             if ns.ToggleDisenchantList then ns.ToggleDisenchantList() end
+        elseif IsAltKeyDown() then
+            if ns.ToggleBankList then ns.ToggleBankList() end
         elseif ns.ToggleListWindow then
             ns.ToggleListWindow()
         end

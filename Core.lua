@@ -18,24 +18,30 @@ ns.DEFAULTS = {
     -- Mark-for-disenchant key, same rules. Not "D": that is a movement key (turn right), and the hover
     -- override would take it away mid-move. "X" (sit / move down) is rarely pressed over a bag item.
     deKeybind = "X",
+    -- Mark-for-bank key, same rules. Not "B": that opens / closes the bags, and is pressed while the
+    -- cursor is still over a bag item. "N" (talents) is rarely pressed there.
+    bankKeybind = "N",
     autoSell = true,    -- sell marked items automatically when a merchant opens
     announce = true,    -- chat summary after selling
-    showOverlay = true, -- coin / disenchant icon on marked bag slots
+    autoDeposit = true,     -- put marked items in the bank automatically when the bank opens
+    announceDeposit = true, -- chat summary after depositing (problems are always reported)
+    showOverlay = true, -- coin / disenchant / bank icon on marked bag slots
     showHint = false,   -- "press <key> to mark" line on unmarked bag tooltips
     showAdvice = true,  -- "Best: vendor / disenchant" line on disenchantable bag items (needs Auctionator)
     showBreakdown = true, -- what a disenchantable bag item disenchants into, with chances and values
     showMinimap = true, -- minimap button (left-click: list window, right-click: settings)
     minimapAngle = 225, -- degrees around the minimap
     listWindow = {},    -- list window: point, relPoint, x, y, height
-    listTab = "sell",   -- list window tab last shown: "sell" or "disenchant"
+    listTab = "sell",   -- list window tab last shown: "sell", "disenchant" or "bank"
     showWhatsNew = false,   -- opt-in: open the What's new window once after an update (else a chat line)
     changelogWindow = {},   -- What's new window: point, relPoint, x, y, height
     -- lastSeenVersion (no default): the addon version the player last logged in with
 }
 
 ns.CHAR_DEFAULTS = {
-    marks = {},   -- marked for sale:          [itemGUID] = { itemID, link, count, markedAt }
-    deMarks = {}, -- marked for disenchanting: same shape. An item is in at most one of the two.
+    marks = {},     -- marked for sale:          [itemGUID] = { itemID, link, count, markedAt }
+    deMarks = {},   -- marked for disenchanting: same shape
+    bankMarks = {}, -- marked for the bank:      same shape. An item is in at most one of the three.
     -- disenchant (no default): nil = follow the profession (on if this character knows Disenchant),
     -- true / false = the player's own choice (Disenchant.lua).
 }
@@ -70,6 +76,11 @@ local CARRIED_BAGS = ns.Compat.CARRIED_BAGS
 local BANK_BAGS = ns.Compat.BANK_BAGS
 ns.CARRIED_BAGS = CARRIED_BAGS
 ns.BANK_BAGS = BANK_BAGS
+
+local isCarried = {}
+for i = 1, #CARRIED_BAGS do isCarried[CARRIED_BAGS[i]] = true end
+-- Is this bag one the player carries (not a bank bag)?
+function ns.IsCarriedBag(bag) return bag ~= nil and isCarried[bag] == true end
 
 -- One reusable location object: no table garbage per lookup.
 local scratchLoc = (ItemLocation and ItemLocation.CreateFromBagAndSlot)
@@ -115,10 +126,11 @@ end
 ---------------------------------------------------------------------------
 -- Mark sets
 ---------------------------------------------------------------------------
--- Two sets of marks per character, same rules (per GUID, persistent, one-shot):
---   ns.SellMarks        (ns.char.marks)    sold at the next vendor (Seller.lua)
---   ns.DisenchantMarks  (ns.char.deMarks)  disenchanted from the disenchant list (DisenchantList.lua)
--- An item instance is in at most one set: marking it in one removes it from the other.
+-- Three sets of marks per character, same rules (per GUID, persistent, one-shot):
+--   ns.SellMarks        (ns.char.marks)      sold at the next vendor (Seller.lua)
+--   ns.DisenchantMarks  (ns.char.deMarks)    disenchanted from the disenchant list (DisenchantList.lua)
+--   ns.BankMarks        (ns.char.bankMarks)  put in the bank at the next bank visit (Depositor.lua)
+-- An item instance is in at most one set: marking it in one removes it from the others.
 -- Each set caches its count, so every hot path returns at once when the set is empty.
 
 local MarkSet = {}
@@ -248,19 +260,29 @@ local function CanSell(_, _, info)
     return true
 end
 
+-- Only items you carry can be marked for the bank (one in the bank is there already).
+local function CanDeposit(bag, _, info)
+    if not isCarried[bag] then
+        return false, (info.hyperlink or "That item") .. " is already in your bank"
+    end
+    return true
+end
+
 local SellMarks = NewMarkSet("sell", "marks", CanSell)
 local DisenchantMarks = NewMarkSet("disenchant", "deMarks") -- validate: ns.CheckDisenchantable
-ns.SellMarks, ns.DisenchantMarks = SellMarks, DisenchantMarks
-VP.SellMarks, VP.DisenchantMarks = SellMarks, DisenchantMarks
+local BankMarks = NewMarkSet("bank", "bankMarks", CanDeposit)
+ns.SellMarks, ns.DisenchantMarks, ns.BankMarks = SellMarks, DisenchantMarks, BankMarks
+VP.SellMarks, VP.DisenchantMarks, VP.BankMarks = SellMarks, DisenchantMarks, BankMarks
 
--- "sell", "disenchant" or nil for bag/slot, with one GUID lookup (bag overlays).
+-- "sell", "bank", "disenchant" or nil for bag/slot, with one GUID lookup (bag overlays).
 -- includeDisenchant = false ignores disenchant marks (disenchant planning is off).
 function ns.GetSlotMark(bag, slot, includeDisenchant)
     local de = includeDisenchant and DisenchantMarks.count > 0
-    if SellMarks.count == 0 and not de then return nil end
+    if SellMarks.count == 0 and BankMarks.count == 0 and not de then return nil end
     local guid = GetGUID(bag, slot)
     if not guid then return nil end
     if SellMarks.count > 0 and SellMarks.marks[guid] then return "sell" end
+    if BankMarks.count > 0 and BankMarks.marks[guid] then return "bank" end
     if de and DisenchantMarks.marks[guid] then return "disenchant" end
     return nil
 end
@@ -279,7 +301,7 @@ function VP:Unmark(guid) return SellMarks:Unmark(guid) end
 function VP:UnmarkAll() SellMarks:UnmarkAll() end
 function VP:Toggle(bag, slot) return SellMarks:Toggle(bag, slot) end
 
--- Unmarks everything on this character: sale and disenchant marks.
+-- Unmarks everything on this character: sale, disenchant and bank marks.
 function VP:ClearAll()
     for i = 1, #allSets do allSets[i]:UnmarkAll() end
 end
@@ -301,10 +323,10 @@ function VP:FindInBags(guid, includeBank)
     return bag, slot
 end
 
--- Removes marks (sale and disenchant) whose item is no longer in your bags (or bank, if it is open).
+-- Removes marks (every set) whose item is no longer in your bags (or bank, if it is open).
 -- Returns number removed.
 function VP:Prune()
-    if SellMarks.count == 0 and DisenchantMarks.count == 0 then return 0 end
+    if SellMarks.count == 0 and DisenchantMarks.count == 0 and BankMarks.count == 0 then return 0 end
     local present = {}
     local function Collect(bags)
         for i = 1, #bags do
@@ -362,16 +384,22 @@ local DisableAddOn = (C_AddOns and C_AddOns.DisableAddOn) or DisableAddOn
 
 -- Adds the old marks this character's data doesn't have yet. Needed when BagPlanner already ran once
 -- without the stub (disabled or missing), so new data exists next to the old. Marks are keyed by GUID,
--- so nothing clashes; an item already marked in either set keeps its current mark.
+-- so nothing clashes; an item already marked in any set keeps its current mark.
+local MARK_FIELDS = { "marks", "deMarks", "bankMarks" }
+local function IsMarkedIn(char, guid)
+    for _, field in ipairs(MARK_FIELDS) do
+        local marks = char[field]
+        if type(marks) == "table" and marks[guid] then return true end
+    end
+    return false
+end
+
 local function MergeOldMarks(into, from)
-    for _, field in ipairs({ "marks", "deMarks" }) do
+    for _, field in ipairs(MARK_FIELDS) do
         if type(from[field]) == "table" then
             if type(into[field]) ~= "table" then into[field] = {} end
             for guid, entry in pairs(from[field]) do
-                local marks, deMarks = into.marks, into.deMarks
-                if not ((marks and marks[guid]) or (deMarks and deMarks[guid])) then
-                    into[field][guid] = entry
-                end
+                if not IsMarkedIn(into, guid) then into[field][guid] = entry end
             end
         end
     end
@@ -435,8 +463,13 @@ ns.RegisterEvent("ADDON_LOADED", function(_, name)
         if key == "ALT-J" or (key and key:find("BUTTON%d")) then BagPlannerDB.keybind = ns.DEFAULTS.keybind end
         BagPlannerDB.keyMigrated = true
     end
-    -- Installs from before disenchant planning may have chosen X as their sale key: no default then.
+    -- Installs from before disenchant / bank planning may already use X or N for another BagPlanner
+    -- key: the newer key gets no default then (the three keys must differ).
     if BagPlannerDB.deKeybind == BagPlannerDB.keybind then BagPlannerDB.deKeybind = "" end
+    local bankKey = BagPlannerDB.bankKeybind
+    if bankKey ~= "" and (bankKey == BagPlannerDB.keybind or bankKey == BagPlannerDB.deKeybind) then
+        BagPlannerDB.bankKeybind = ""
+    end
     BagPlannerCharDB = ApplyDefaults(BagPlannerCharDB or {}, ns.CHAR_DEFAULTS)
     ns.db = BagPlannerDB
     ns.char = BagPlannerCharDB
@@ -462,11 +495,15 @@ function ns.RunCommand(msg)
         if ns.ToggleSellList then ns.ToggleSellList() end
     elseif cmd == "de" or cmd == "disenchant" then
         if ns.ToggleDisenchantList then ns.ToggleDisenchantList() end
+    elseif cmd == "bank" or cmd == "banklist" then
+        if ns.ToggleBankList then ns.ToggleBankList() end
     elseif cmd == "changelog" or cmd == "whatsnew" or cmd == "news" or cmd == "changes" then
         if ns.ToggleChangelog then ns.ToggleChangelog() end
     elseif cmd == "sell" then
         if ns.Seller and ns.Seller:IsMerchantOpen() then ns.Seller:Start(true)
         else ns.Print("Open a vendor first.") end
+    elseif cmd == "deposit" then
+        if ns.Depositor then ns.Depositor:Start(true) end
     elseif cmd == "prune" or cmd == "prune force" then
         if not ns.bankOpen and cmd ~= "prune force" then
             ns.Print("Open your bank first so marks on banked items are kept, or use '/bplan prune force'.")
@@ -479,7 +516,7 @@ function ns.RunCommand(msg)
         VP:ClearAll()
         ns.Print("All marks cleared.")
     else
-        ns.Print("Commands: /bplan [window] | settings | vendor | disenchant | changelog | sell | prune | clear")
+        ns.Print("Commands: /bplan [window] | settings | vendor | disenchant | bank | changelog | sell | deposit | prune | clear")
         ns.Print(("Running on WoW %s (interface %d)."):format(ns.Compat.flavor, ns.Compat.interface))
     end
 end
