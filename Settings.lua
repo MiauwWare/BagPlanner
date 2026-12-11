@@ -388,8 +388,9 @@ local function BuildSettings()
             .. "disenchanting are mailed there: open a mailbox, then the Send Mail tab, and click the button "
             .. "below the mail window (or on the Disenchanting tab). When your disenchanter takes them out of "
             .. "the mail, they are marked for disenchanting there.\n\n"
-            .. "Type the name and press Enter (Name-Realm for a connected realm). Saved per realm, for all your "
-            .. "characters there. Also: /bplan mailto Name.")))
+            .. "Type the full name and press Enter: on WoW Forever the first name and the surname, with the "
+            .. "space (e.g. Vystery Smith); on Retail Name-Realm for a connected realm. Saved per realm, for all "
+            .. "your characters there. Also: /bplan mailto Name.")))
 
     KeybindRow(de, deLayout, "deKeybind", "Mark for disenchant keybind",
         "Hover an item in your bags and press this key to mark or unmark it for disenchanting. "

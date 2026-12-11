@@ -1,5 +1,12 @@
 # BagPlanner
 
+## Unreleased
+
+### Fixed
+
+- **WoW Forever names with a surname** now work for mailing to your disenchanter. The space between the first name and the surname was removed when you typed the name, so the mail went nowhere; type the full name, e.g. `/bplan mailto Vystery Smith`. If you set your disenchanter in 1.6.0, BagPlanner asks you once at login to set it again.
+- Your own characters that share a first name are now told apart: mailing to the character you are playing is refused again, and items mailed between two characters with the same first name are marked for disenchanting when they arrive.
+
 ## v1.6.0 (2026-12-11)
 
 ### New
