@@ -132,6 +132,34 @@ function Compat.GetSellBlockReason(bag, slot)
 end
 
 ---------------------------------------------------------------------------
+-- Character names
+---------------------------------------------------------------------------
+-- WoW Forever characters have a first name and a surname ("Vystery Smith"), and one player's characters
+-- often share the first name: only the full name identifies a character, and it is what the mail's To:
+-- field takes. UnitName("player") gives the surname as its second value there. On Retail that value is
+-- the realm, which is nil for the player, so asking UnitName works on both (capability, not version).
+
+-- The playing character's surname, or nil (no surnames on this client).
+function Compat.PlayerSurname()
+    local _, surname = UnitName("player")
+    return type(surname) == "string" and surname ~= "" and surname or nil
+end
+
+-- The playing character's full name: "First Surname" on Forever, "Name" on Retail.
+function Compat.PlayerFullName()
+    local name = UnitName("player")
+    if type(name) ~= "string" or name == "" then return nil end
+    local surname = Compat.PlayerSurname()
+    if surname and name:sub(-#surname - 1) ~= " " .. surname then name = name .. " " .. surname end
+    return name
+end
+
+-- Does this client give characters surnames (a name typed without one can't be a full name)?
+function Compat.HasSurnames()
+    return Compat.PlayerSurname() ~= nil
+end
+
+---------------------------------------------------------------------------
 -- Frames
 ---------------------------------------------------------------------------
 

@@ -59,8 +59,19 @@ local function RealmKey()
     return (GetNormalizedRealmName and GetNormalizedRealmName()) or (GetRealmName and GetRealmName()) or "?"
 end
 
+-- Names: on WoW Forever a character has a first name and a surname ("Vystery Smith"), and one player's
+-- characters often share the first name. So a name is always kept whole, space included, and compared
+-- whole: a first name alone never identifies a character (Compat.PlayerFullName).
+
+-- Trimmed, with single spaces (the space between first name and surname is part of the name).
+local function TidyName(name)
+    if type(name) ~= "string" then return "" end
+    return (strtrim(name):gsub("%s+", " "))
+end
+
+-- This character, for the "from" of a mail record: full name + realm.
 local function CharKey()
-    return (UnitName("player") or "?") .. "-" .. RealmKey()
+    return (ns.Compat.PlayerFullName() or "?") .. "-" .. RealmKey()
 end
 
 -- The name items marked for disenchanting are mailed to on this realm, or nil.
@@ -74,27 +85,33 @@ end
 function ns.SetDisenchanter(name)
     if not ns.db then return end
     if type(ns.db.deMailTo) ~= "table" then ns.db.deMailTo = {} end
-    name = type(name) == "string" and (name:gsub("%s+", "")) or ""
+    name = TidyName(name)
     local lower = strlower(name)
     if lower == "none" or lower == "-" then name = "" end
     ns.db.deMailTo[RealmKey()] = name ~= "" and name or nil
+    if name ~= "" and ns.Compat.HasSurnames() and not name:find(" ", 1, true) then
+        ns.Print(("Disenchanter set to %s. Characters here have a first name and a surname: type both, "
+            .. "e.g. '%s'."):format(name, ns.Compat.PlayerFullName() or "First Surname"))
+    end
     ns.FireMarksChanged() -- tooltips, list window, mail button
 end
 
--- Is this name ("Name" or "Name-Realm") the character playing?
+-- Is this name the character playing? The full name ("First Surname" on Forever), case-insensitive;
+-- "Name-Realm" (connected realms) only with this realm.
 local function IsSelf(name)
-    local me = UnitName("player")
-    if not (me and name) then return false end
-    local n, realm = name:match("^([^%-]+)%-?(.*)$")
-    if not n or strlower(n) ~= strlower(me) then return false end
-    return realm == "" or strlower(realm) == strlower(RealmKey())
+    local me = ns.Compat.PlayerFullName()
+    name = TidyName(name)
+    if not me or name == "" then return false end
+    me, name = strlower(me), strlower(name)
+    if name == me then return true end
+    local base, realm = name:match("^(.-)%-([^%-]+)$")
+    return base == me and realm == strlower(RealmKey())
 end
 
 -- The name typed in the mail's To: field, or nil.
 local function ToFieldName()
     local box = SendMailNameEditBox
-    local text = box and box.GetText and box:GetText()
-    text = text and strtrim(text) or ""
+    local text = TidyName(box and box.GetText and box:GetText())
     return text ~= "" and text or nil
 end
 
@@ -508,6 +525,16 @@ ns.RegisterEvent("MAIL_CLOSED", function()
     wipe(expected)
     SyncWatcher()
     RefreshUI()
+end)
+
+-- v1.6.0 removed the space from typed names, so a "First Surname" was saved as "FirstSurname", which no
+-- mail reaches. Where characters have surnames, a saved name without a space is asked for again.
+ns.RegisterEvent("PLAYER_LOGIN", function()
+    local name = ns.GetDisenchanter()
+    if name and ns.Compat.HasSurnames() and not name:find(" ", 1, true) then
+        ns.Print(("Your disenchanter on this realm is saved as '%s'. If that is a first name and surname run "
+            .. "together, set it again with the space: /bplan mailto First Surname (or in the settings)."):format(name))
+    end
 end)
 
 -- Mail is returned or deleted after 30 days: forget older records.

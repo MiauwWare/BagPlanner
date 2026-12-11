@@ -6,6 +6,11 @@ local _, ns = ...
 -- Newest first. Blocks: { "h", title } | { "li", level, text } | { "p", text }.
 function ns.GetChangelogData()
 	return {
+		{ version = "Unreleased", date = nil, blocks = {
+			{ "h", "Fixed" },
+			{ "li", 1, "|cffffd100WoW Forever names with a surname|r now work for mailing to your disenchanter. The space between the first name and the surname was removed when you typed the name, so the mail went nowhere; type the full name, e.g. |cff8fd3ff/bplan mailto Vystery Smith|r. If you set your disenchanter in 1.6.0, BagPlanner asks you once at login to set it again." },
+			{ "li", 1, "Your own characters that share a first name are now told apart: mailing to the character you are playing is refused again, and items mailed between two characters with the same first name are marked for disenchanting when they arrive." },
+		} },
 		{ version = "v1.6.0", date = "2026-12-11", blocks = {
 			{ "h", "New" },
 			{ "li", 1, "|cffffd100Mail your disenchanting to your enchanter.|r On a character that can't disenchant, items you mark with the disenchant key (default |cff8fd3ffX|r) are now for mailing to the character that disenchants for you." },
