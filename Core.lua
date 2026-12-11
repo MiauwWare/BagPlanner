@@ -29,6 +29,11 @@ ns.DEFAULTS = {
     showHint = false,   -- "press <key> to mark" line on unmarked bag tooltips
     showAdvice = true,  -- "Best: vendor / disenchant" line on disenchantable bag items (needs Auctionator)
     showBreakdown = true, -- what a disenchantable bag item disenchants into, with chances and values
+    -- Mailing disenchanting to an enchanter (Mailer.lua). Per realm: [realm] = "Name" (or "Name-Realm").
+    deMailTo = {},
+    -- Items mailed for disenchanting, still on their way: [itemGUID] = { itemID, link, to, at }. The
+    -- character that takes one out of the mail marks it for disenchanting. Dropped after 31 days.
+    deMailed = {},
     showMinimap = true, -- minimap button (left-click: list window, right-click: settings)
     minimapAngle = 225, -- degrees around the minimap
     listWindow = {},    -- list window: point, relPoint, x, y, height
@@ -42,8 +47,9 @@ ns.CHAR_DEFAULTS = {
     marks = {},     -- marked for sale:          [itemGUID] = { itemID, link, count, markedAt }
     deMarks = {},   -- marked for disenchanting: same shape
     bankMarks = {}, -- marked for the bank:      same shape. An item is in at most one of the three.
-    -- disenchant (no default): nil = follow the profession (on if this character knows Disenchant),
-    -- true / false = the player's own choice (Disenchant.lua).
+    -- disenchant (no default): nil = follow the profession ("all" if this character knows Disenchant,
+    -- else "tradable"), or the player's own choice "all" / "tradable" / "off" (Disenchant.lua; older
+    -- saved data: true / false).
 }
 
 -- Cached globals (hot paths)
@@ -486,7 +492,16 @@ ns.RegisterEvent("BANKFRAME_CLOSED", function() ns.bankOpen = false end)
 ---------------------------------------------------------------------------
 
 function ns.RunCommand(msg)
-    local cmd = strlower(strtrim(msg or ""))
+    msg = strtrim(msg or "")
+    local cmd = strlower(msg)
+    local word, rest = msg:match("^(%S+)%s*(.-)$")
+    if word and strlower(word) == "mailto" then -- keeps the name's case
+        if rest ~= "" then ns.SetDisenchanter(rest) end
+        local name = ns.GetDisenchanter()
+        ns.Print(name and ("Items marked for disenchanting are mailed to %s. ('/bplan mailto none' clears it.)"):format(name)
+            or "No disenchanter set on this realm. Type /bplan mailto Name.")
+        return
+    end
     if cmd == "settings" or cmd == "config" or cmd == "options" then
         if ns.OpenSettings then ns.OpenSettings() end
     elseif cmd == "" or cmd == "window" or cmd == "show" then
@@ -504,6 +519,8 @@ function ns.RunCommand(msg)
         else ns.Print("Open a vendor first.") end
     elseif cmd == "deposit" then
         if ns.Depositor then ns.Depositor:Start(true) end
+    elseif cmd == "mail" then
+        if ns.Mailer then ns.Mailer:Start() end
     elseif cmd == "prune" or cmd == "prune force" then
         if not ns.bankOpen and cmd ~= "prune force" then
             ns.Print("Open your bank first so marks on banked items are kept, or use '/bplan prune force'.")
@@ -516,7 +533,7 @@ function ns.RunCommand(msg)
         VP:ClearAll()
         ns.Print("All marks cleared.")
     else
-        ns.Print("Commands: /bplan [window] | settings | vendor | disenchant | bank | changelog | sell | deposit | prune | clear")
+        ns.Print("Commands: /bplan [window] | settings | vendor | disenchant | bank | changelog | sell | deposit | mail | mailto Name | prune | clear")
         ns.Print(("Running on WoW %s (interface %d)."):format(ns.Compat.flavor, ns.Compat.interface))
     end
 end

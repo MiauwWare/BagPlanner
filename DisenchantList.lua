@@ -51,7 +51,8 @@ local skipped = {}      -- [guid] = error text: failed for good, skipped until t
 local nextGUID          -- the item the button disenchants next (row marker, tooltips)
 local token = 0         -- bumped when pending changes: invalidates its timeout
 local watcher, watching -- event frame for the cast; registered only while needed
-local clickKind         -- set by PreClick for PostClick: "cast", "stop" or nil (nothing happened)
+local clickKind         -- set by PreClick for PostClick: "cast", "stop", "mail" or nil (nothing happened)
+local mailArmed = false -- mail mode (no Disenchant): a click mails the marked items (Mailer.lua), casts nothing
 
 local SyncWatcher, CheckPending, ClearPending -- defined below
 
@@ -74,7 +75,7 @@ end
 ---------------------------------------------------------------------------
 
 local function Disarm()
-    armed, stopArmed = nil, false
+    armed, stopArmed, mailArmed = nil, false, false
     if not button or InCombatLockdown() then return end
     for i = 1, #ATTRIBUTES do button:SetAttribute(ATTRIBUTES[i], nil) end
 end
@@ -128,9 +129,20 @@ local function SyncButton(entries)
         return
     end
 
+    -- A character that can't disenchant mails its marked items to its disenchanter instead (Mailer.lua).
+    -- The button then has no secure action at all: the click only runs PostClick.
+    if not ns.KnowsDisenchant() then
+        Disarm()
+        local text, enabled = ns.Mailer:ButtonState()
+        mailArmed = enabled
+        button:SetText(text)
+        button:SetEnabled(enabled)
+        return
+    end
+
     local spell = ns.GetDisenchantSpellName()
     local text
-    if not (spell and ns.KnowsDisenchant()) then
+    if not spell then
         text, nextEntry = "Disenchant (not learned)", nil
     elseif pending then
         text, nextEntry = "Disenchanting...", nil
@@ -250,6 +262,10 @@ local function PreClick()
         clickKind = "stop" -- the secure "stop" action cancels the spell cursor
         return
     end
+    if mailArmed then
+        clickKind = "mail" -- no secure attributes are set: PostClick mails
+        return
+    end
     local a = armed
     local ok = a and not pending and not IsCasting() and not IsTargeting()
         and DisenchantMarks:IsMarked(a.guid) and ns.GetGUID(a.bag, a.slot) == a.guid
@@ -273,6 +289,7 @@ local function PostClick()
     clickKind = nil
     -- A cancelled cursor means our cast never started: offer the item again at once.
     if kind == "stop" and pending and not IsCasting() then ClearPending() end
+    if kind == "mail" then ns.Mailer:Start() end
     window:QueueRefresh()
 end
 
@@ -283,6 +300,16 @@ local function ButtonOnEnter(self)
         GameTooltip:AddLine("Cancel spell cursor", 1, 1, 1)
         GameTooltip:AddLine("A spell is waiting for a target. Click to cancel it, then disenchant the next item.",
             0.6, 0.6, 0.6, true)
+    elseif not ns.KnowsDisenchant() then
+        local to = ns.GetDisenchanter()
+        GameTooltip:AddLine(to and ("Mail to " .. to) or "Mail to your disenchanter", 1, 1, 1)
+        GameTooltip:AddLine("This character can't disenchant: at a mailbox, with the Send Mail tab open, "
+            .. "click to mail the marked items it can mail (not soulbound) to your disenchanter. They are "
+            .. "marked for disenchanting there when taken out of the mail.", 0.6, 0.6, 0.6, true)
+        if not to then
+            GameTooltip:AddLine("Set your disenchanter on the Disenchanting page of the BagPlanner settings, "
+                .. "or with /bplan mailto Name.", 1, 0.82, 0, true)
+        end
     elseif a and ns.GetGUID(a.bag, a.slot) == a.guid then
         GameTooltip:SetBagItem(a.bag, a.slot)
         GameTooltip:AddLine("Click to disenchant this item.", 1, 0.82, 0)
@@ -339,6 +366,8 @@ local function TooltipLines(e, tooltip)
         tooltip:AddLine("Skipped: " .. skipped[e.guid], 1, 0.3, 0.3, true)
     elseif e.guid == nextGUID then
         tooltip:AddLine("Next to be disenchanted", 1, 0.82, 0)
+    elseif e.inBags and not ns.KnowsDisenchant() and not ns.IsBagItemMailable(e.bag, e.slot, e.link) then
+        tooltip:AddLine("Soulbound: it can't be mailed to your disenchanter.", 1, 0.3, 0.3, true)
     end
     if not e.value then
         tooltip:AddLine(ns.HasDisenchantPrices()

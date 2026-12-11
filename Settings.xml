@@ -35,6 +35,36 @@
 		</Frames>
 	</Frame>
 
+	<!-- Text input row (the disenchanter's name): label on the left, edit box where Blizzard's controls sit.
+	     An edit box only takes the keyboard while it has focus (autoFocus off). -->
+	<Frame name="BagPlannerEditRowTemplate" mixin="BagPlannerEditRowMixin" virtual="true">
+		<Size x="280" y="26"/>
+		<Layers>
+			<Layer level="OVERLAY">
+				<FontString parentKey="Text" inherits="GameFontNormal" justifyH="LEFT" wordwrap="false"/>
+			</Layer>
+		</Layers>
+		<Frames>
+			<Frame parentKey="Tooltip">
+				<Anchors>
+					<Anchor point="TOPLEFT"/>
+					<Anchor point="BOTTOMRIGHT" relativePoint="BOTTOM" x="-80"/>
+				</Anchors>
+				<Layers>
+					<Layer level="BACKGROUND">
+						<Texture parentKey="HoverBackground" inherits="HoverBackgroundTemplate"/>
+					</Layer>
+				</Layers>
+			</Frame>
+			<EditBox parentKey="EditBox" inherits="InputBoxTemplate" autoFocus="false" letters="48">
+				<Size x="194" y="22"/>
+				<Anchors>
+					<Anchor point="LEFT" relativePoint="CENTER" x="-74" y="0"/>
+				</Anchors>
+			</EditBox>
+		</Frames>
+	</Frame>
+
 	<!-- A line of text (credit). Fixed height, like Blizzard's rows. -->
 	<Frame name="BagPlannerTextRowTemplate" mixin="BagPlannerTextRowMixin" virtual="true">
 		<Size x="280" y="30"/>

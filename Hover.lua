@@ -130,7 +130,7 @@ local function OnOtherItem(tooltip, data)
     if not ns.ShowsDisenchantInfo() then return end
     local info = tooltip.GetPrimaryTooltipInfo and tooltip:GetPrimaryTooltipInfo()
     if info and info.excludeLines then return end -- a reduced tooltip; Auctionator/Syndicator skip it too
-    ns.DecorateItemTooltip(tooltip, ShownItemLink(tooltip, data))
+    ns.DecorateItemTooltip(tooltip, ShownItemLink(tooltip, data), data.guid)
 end
 
 if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum.TooltipDataType then
