@@ -29,7 +29,8 @@ ns.DEFAULTS = {
     showHint = false,   -- "press <key> to mark" line on unmarked bag tooltips
     showAdvice = true,  -- "Best: vendor / disenchant" line on disenchantable bag items (needs Auctionator)
     showBreakdown = true, -- what a disenchantable bag item disenchants into, with chances and values
-    -- Mailing disenchanting to an enchanter (Mailer.lua). Per realm: [realm] = "Name" (or "Name-Realm").
+    -- Mailing disenchanting to an enchanter (Mailer.lua). Per realm: [realm] = the full name
+    -- ("First Surname" on WoW Forever, "Name" or "Name-Realm" on Retail).
     deMailTo = {},
     -- Items mailed for disenchanting, still on their way: [itemGUID] = { itemID, link, to, at }. The
     -- character that takes one out of the mail marks it for disenchanting. Dropped after 31 days.
