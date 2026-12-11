@@ -78,7 +78,8 @@ local function OnEnter(self)
         if deMarked == 0 then
             GameTooltip:AddLine("Nothing is marked for disenchanting.", 1, 1, 1)
         else
-            GameTooltip:AddDoubleLine(("%d item(s) to disenchant"):format(deInBags),
+            GameTooltip:AddDoubleLine((ns.KnowsDisenchant() and "%d item(s) to disenchant"
+                or "%d item(s) to mail to your disenchanter"):format(deInBags),
                 deTotal > 0 and ("~" .. coins(deTotal)) or "", 1, 1, 1, 1, 1, 1)
             if deMarked > deInBags then
                 GameTooltip:AddLine(("%d more marked but not in your bags"):format(deMarked - deInBags), 0.6, 0.6, 0.6)

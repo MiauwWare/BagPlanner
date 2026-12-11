@@ -78,9 +78,12 @@ still be on VendorPlanner data:
 
 ### Disenchant planning (added after v1.2.0)
 
-9. A per-character toggle, **on by default if the character knows Disenchant** (spell 13262, same ID on
-   both clients). `BagPlannerCharDB.disenchant`: `nil` = automatic (follows the profession), `true`/`false`
-   = the player's choice; ticking the box back to the automatic value stores `nil` again.
+9. A per-character **mode** (dropdown, replaced the old on/off checkbox at the user's request): `"all"`,
+   `"tradable"` (only items this character can mail, i.e. not soulbound: advice, breakdown, hint and marking
+   all skip soulbound items) or `"off"`. Default: **all if the character knows Disenchant** (spell 13262, same
+   ID on both clients), **tradable for every other character** (user choice: alts see what is worth mailing
+   to their enchanter). `BagPlannerCharDB.disenchant`: `nil` = automatic (follows the profession), or the
+   chosen mode; picking the automatic value stores `nil` again. Old saved `true`/`false` read as all/off.
 10. A second configurable hover key (**default `X`**: `D` is a movement key, and the override would take it
     away mid-move) marks/unmarks an item "to be disenchanted". Same identity rules as sale marks
     (per GUID, persistent, one-shot). An item is marked for sale **or** for disenchanting, never both:
@@ -118,6 +121,17 @@ still be on VendorPlanner data:
 19. The settings are split into **pages** (the user found one long page unwieldy): the main BagPlanner page
     (general options, updates, credit) and a page per plan below it in the AddOns list: **Vendoring**,
     **Disenchanting**, **Banking**. Requirement 7 still holds: every option is found by the Options search.
+
+### Mailing to the disenchanter (added after v1.5.0)
+
+20. On a character that **doesn't know Disenchant**, disenchant marks are items to mail to the
+    **disenchanter**: a name the user types (user choice: no auto-detection), saved **per realm**
+    (`db.deMailTo[realm]`), settings row on the Disenchanting page or `/bplan mailto Name`.
+21. At a mailbox with the **Send Mail tab** shown, one click mails every mailable marked item (button below
+    the mail window, the Disenchanting tab's button in mail mode, or `/bplan mail`), 12 per mail, chained.
+    Marks are removed after a successful send (one-shot).
+22. **Auto-mark on arrival** (user choice): when any character takes such an item out of the mail it is
+    marked for disenchanting there.
 
 ## Core design decisions
 
@@ -176,6 +190,24 @@ still be on VendorPlanner data:
     stack merged onto a bank stack loses its GUID, so "gone" is the test, not "found in the bank"). Plus
     `DropBanked`: at bank open (with bank marks) and close, marks whose GUID is in a bank bag are removed.
     After `BANKFRAME_CLOSED`, moves still in flight (locked) are re-checked 1.5s later.
+- **Mail safety** (`Mailer.lua`):
+  - Attach = `C_Container.PickupContainerItem(bag, slot)` + `ClickSendMailItemButton(i)` (a refused item is
+    returned with `ClearCursor`), then `SendMail(recipient, "BagPlanner: for disenchanting", "")`. **Never
+    `UseContainerItem`.**
+  - Only while the mailbox is open (`MAIL_SHOW`/`MAIL_CLOSED`) **and** `SendMailFrame` is shown, out of
+    combat, with an **empty cursor** and **no spell cursor** (same reasons as the Depositor), and only when the
+    send form holds no attachments, money or COD of the player's own (SendMail would send them too). Never relax these.
+  - Only disenchant-marked items in carried bags that are mailable (`ns.IsBagItemMailable`: not bound, or
+    account-bound), not locked, and without `Compat.GetSellBlockReason` (refundable: attaching asks to confirm).
+  - One mail at a time: the next is attached 0.5s after `MAIL_SEND_SUCCESS`; `MAIL_FAILED` →
+    `ClearSendMail()` (attachments back to the bags, still marked) and stop; 15s without an answer → stop;
+    mailbox closed → stop. Refuses to mail to the playing character.
+  - Sent items: unmarked, GUID recorded in account-wide `db.deMailed[guid] = { itemID, link, to, from, at }`.
+    Receiving (while the mailbox is open, only if something is on its way): `BAG_UPDATE_DELAYED` scan, a GUID
+    in `deMailed` (not on the `from` character) → `DisenchantMarks:Mark`. Fallback in case a mailed item gets
+    a new GUID: `hooksecurefunc` on `TakeInboxItem`/`AutoLootMailItem` notes item IDs of mails with our
+    subject; new GUIDs (not in the bag snapshot) of those IDs that carry no mark yet are marked. Records
+    older than 31 days are dropped at login. Unverified in game: whether GUIDs survive mail.
 - **Disenchant safety** (`DisenchantList.lua`): casting is protected, so the button is our own
   `SecureActionButtonTemplate` (`type=spell`, `spell`=Disenchant name, `target-bag`/`target-slot`; the
   pattern EllesmereUIBags uses on Forever). Rules:
@@ -187,6 +219,9 @@ still be on VendorPlanner data:
     it (same GUID in that slot, still marked, not locked, not casting, no spell cursor up); on any doubt it
     clears the attributes so the click does nothing. **Never relax this**: a wrong target destroys an item.
   - Click registration is the single edge the secure handler acts on (`ActionButtonUseKeyDown`), left button only.
+  - **Mail mode** (character doesn't know Disenchant): the button gets **no** secure attributes
+    (`Disarm`); its text/enabled state come from `ns.Mailer:ButtonState()`, PreClick sets `clickKind = "mail"`
+    and PostClick calls `ns.Mailer:Start()` (insecure code, nothing protected).
   - `SpellStopTargeting` is **protected**: never call it. While a spell cursor is up, the button becomes the
     secure `type=stop` action ("Cancel spell cursor").
   - A mark is removed only when the GUID we cast on has left the carried bags after our click (one-shot).
@@ -223,7 +258,8 @@ still be on VendorPlanner data:
   (Exceptions that only run while the user interacts: minimap button OnUpdate while dragging; the list
   window listens to `BAG_UPDATE_DELAYED`/`GET_ITEM_INFO_RECEIVED` only while shown; the disenchant watcher
   listens to `UNIT_SPELLCAST_*`/`UI_ERROR_MESSAGE`/`CURRENT_SPELL_CAST_CHANGED` only while a cast is pending
-  or, after a click, while the Disenchanting tab is shown.) Bank open/close does nothing without bank marks.
+  or, after a click, while the Disenchanting tab is shown; the Mailer listens to `BAG_UPDATE_DELAYED` only
+  while the mailbox is open and something mailed is on its way.) Bank open/close does nothing without bank marks.
   During a deposit the bank scan reads item IDs only (`GetContainerItemID`); `GetContainerItemInfo` only
   for bank stacks of a stackable item that is waiting to go in.
 - The tooltip advice is cached per hovered GUID for 2s (bag tooltips refresh several times a second).
@@ -247,10 +283,10 @@ still be on VendorPlanner data:
 | File | Responsibility |
 |---|---|
 | `Legacy/VendorPlanner/` | Saved-data stub for the old name (see Renamed). Shipped as top-level `VendorPlanner`. |
-| `BagPlanner.toc` | Metadata, SavedVariables, supported clients (`## Interface`), load order (Compat → Core → Disenchant → Visuals → Hover → Seller → Depositor → ListWindow → SellList → DisenchantList → BankList → Minimap → ChangelogData → Changelog → Settings.xml → Settings.lua). |
+| `BagPlanner.toc` | Metadata, SavedVariables, supported clients (`## Interface`), load order (Compat → Core → Disenchant → Visuals → Hover → Seller → Depositor → ListWindow → SellList → DisenchantList → BankList → Mailer → Minimap → ChangelogData → Changelog → Settings.xml → Settings.lua). |
 | `Compat.lua` | Per-client differences (see Multi-client design), incl. `DEPOSIT_BAGS` (the character bank part of `BANK_BAGS`: what deposits go into), `CreatePanelFrame` (modern `DefaultPanelFlatTemplate` window or classic fallback, used by the list and What's new windows), `CreateTab`/`SetTabText`/`SetTabSelected`/`TabSpacing` (`PanelTabButtonTemplate` tabs or plain buttons). Loaded first; no events, no frames at load. |
 | `Core.lua` | DB init/defaults, GUID helpers, `ns.IsCarriedBag`, `MarkSet` + `ns.SellMarks`/`ns.DisenchantMarks`/`ns.BankMarks`, sale mark API (`VP:Mark/Unmark/Toggle/IsMarked/IsSlotMarked/IndexMarkedInBags`), `VP:FindInBags/Prune/ClearAll`, `ns.GetSlotMark`, event bus (`ns.RegisterEvent`), `ns.OnMarksChanged`, slash commands (`ns.RunCommand`). |
-| `Disenchant.lua` | No frames/events: `ns.KnowsDisenchant`, `ns.IsDisenchantEnabled/SetDisenchantEnabled`, `ns.IsDisenchantableLink` (quick) / `ns.CheckDisenchantable` (mark-time validate), Auctionator prices `ns.GetDisenchantValue`, `ns.GetAdvice`, `ns.GetDisenchantBreakdown` (reads Auctionator's internal disenchant tables defensively: Classic `Constants.DisenchantingProbability`, Retail `Enchant.DE_TABLE`; any surprise = no breakdown). |
+| `Disenchant.lua` | No frames/events: `ns.KnowsDisenchant`, `ns.GetDisenchantMode/SetDisenchantMode/GetDefaultDisenchantMode`, `ns.IsDisenchantEnabled` (mode ≠ off), `ns.IsTradableOnly`, `ns.IsBagItemMailable(bag, slot, link)` / `ns.IsItemMailable(link, guid)` (bound state via `C_Item.IsBound`, else the bind type), `ns.IsDisenchantableLink` (quick) / `ns.CheckDisenchantable` (mark-time validate), Auctionator prices `ns.GetDisenchantValue`, `ns.GetAdvice`, `ns.GetDisenchantBreakdown` (reads Auctionator's internal disenchant tables defensively: Classic `Constants.DisenchantingProbability`, Retail `Enchant.DE_TABLE`; any surprise = no breakdown). |
 | `Visuals.lua` | Tooltip lines (`ns.DecorateTooltip`: marked line, hint, disenchant breakdown, advice; `ns.DecorateItemTooltip`: breakdown + advice on every other item tooltip), coin / Disenchant-icon / bank-purse (`ns.BANK_ICON` = `Interface\Minimap\Tracking\Banker`) overlay on Blizzard bag buttons, Baganator corner widgets `vendorplanner_marked` + `vendorplanner_disenchant` + `bagplanner_bank`. |
 | `Hover.lua` | Item tooltip routing (bag item in `GameTooltip` vs any other item), hover state, three scoped override bindings (`ns.SyncBinding`; the disenchant one only while planning is on, the bank one only for a carried item), `ns.ToggleHovered` / `ns.ToggleHoveredDisenchant` / `ns.ToggleHoveredBank` (at the bank: deposits at once). |
 | `Seller.lua` | Merchant session / selling loop (sale marks only). |
@@ -258,6 +294,7 @@ still be on VendorPlanner data:
 | `ListWindow.lua` | `ns.ListWindow`: the one list window, a tab per mark set (`:AddTab(spec)`, `:Open(key)`, `:Toggle(key)`, `:Summary(key)`). Rows `Nx [icon][link] value` + total, vertical resize, width grows to fit the tabs (at least 360), saved position (`db.listWindow`, `db.listTab`), right-click unmark, bag events only while shown, combat rule for secure tabs. Tab spec fields documented in the file header (`valueOf` optional, `totalText`). |
 | `SellList.lua` | Vendoring tab spec (`ns.ToggleSellList`, `ns.ToggleListWindow`, `ns.GetSellSummary`). |
 | `DisenchantList.lua` | Disenchanting tab spec (`ns.ToggleDisenchantList`, `ns.GetDisenchantSummary`), the secure Disenchant button (built the first time the tab shows) + cast watcher (see Disenchant safety). |
+| `Mailer.lua` | Mailing to the disenchanter (see Mail safety): `ns.GetDisenchanter/SetDisenchanter` (per realm), `ns.Mailer:Start()`, `:ButtonState(n)`, `:IsRunning()`, the button below the mail window (`BagPlannerMailButton`, child of `SendMailFrame`, built at the first `MAIL_SHOW`), arrival auto-marking. |
 | `BankList.lua` | Banking tab spec (`ns.ToggleBankList`, `ns.GetBankSummary`): no value column, Deposit button (ordinary, not secure). |
 | `Minimap.lua` | Minimap button (`ns.UpdateMinimapButton`): left = list window (last tab), Ctrl = Disenchanting tab (shown when planning is on), Alt = Banking tab, right = settings, Shift = what's new, drag = `db.minimapAngle`. |
 | `ChangelogData.lua` | **GENERATED** from `CHANGELOG.md` by `tools/make_changelog.py`. Never edit by hand. |
@@ -276,16 +313,17 @@ Shared state lives on the addon namespace `ns`; `_G.BagPlanner` exposes the `VP`
 
 ## Saved data
 
-- `BagPlannerDB` (account): `keybind` (string, `""` = disabled), `deKeybind`, `bankKeybind`, `autoSell`, `announce`, `autoDeposit`, `announceDeposit`, `showOverlay`, `showHint`, `showAdvice`, `showBreakdown`, `showMinimap`, `showWhatsNew`;
+- `BagPlannerDB` (account): `keybind` (string, `""` = disabled), `deKeybind`, `bankKeybind`, `autoSell`, `announce`, `autoDeposit`, `announceDeposit`, `showOverlay`, `showHint`, `showAdvice`, `showBreakdown`, `showMinimap`, `showWhatsNew`, `deMailTo` (`[realm] = name`);
+  data: `deMailed` (`[guid] = { itemID, link, to, from, at }`, items mailed for disenchanting, on their way);
   UI state (no settings row): `minimapAngle`, `listWindow`, `listTab` (`"sell"`/`"disenchant"`/`"bank"`), `changelogWindow`, `lastSeenVersion`.
 - `BagPlannerCharDB` (per character): `marks[guid]` (for sale), `deMarks[guid]` (for disenchanting) and
-  `bankMarks[guid]` (for the bank), all `{ itemID, link, count, markedAt }`; `disenchant` (nil = automatic, see requirement 9).
+  `bankMarks[guid]` (for the bank), all `{ itemID, link, count, markedAt }`; `disenchant` (nil = automatic, else `"all"`/`"tradable"`/`"off"`, see requirement 9).
   `link`/`count` are display-only (refreshed when listing/selling/depositing); the GUID key is the source of truth.
 - New settings: add to `ns.DEFAULTS` (Core.lua) and a `Proxy(page, ...)` row on the right page in Settings.lua.
 
 ## Slash commands
 
-`/bplan` or `/bagplanner` → list window (last tab; also `window`) · `settings`/`config`/`options` (settings) · `vendor` (Vendoring tab) · `disenchant`/`de` (Disenchanting tab) · `bank` (Banking tab) · `changelog` (what's new) · `sell` (at vendor) · `deposit` (at the bank) · `prune` (all sets; needs bank open, or `prune force`) · `clear` (all sets).
+`/bplan` or `/bagplanner` → list window (last tab; also `window`) · `settings`/`config`/`options` (settings) · `vendor` (Vendoring tab) · `disenchant`/`de` (Disenchanting tab) · `bank` (Banking tab) · `changelog` (what's new) · `sell` (at vendor) · `deposit` (at the bank) · `mail` (at a mailbox) · `mailto Name` (disenchanter on this realm; `none` clears) · `prune` (all sets; needs bank open, or `prune force`) · `clear` (all sets).
 
 ## Releasing (CurseForge)
 
@@ -325,7 +363,11 @@ renders the selected version from pooled font strings.
   profession window, loot, chat link), `X` marks
   (icon, sale mark swapped), Disenchanting tab button disenchants one per click and drops the mark, an item
   needing more skill is skipped with a note, sort bags while the list is open (button re-targets), enter
-  combat with the list open (closes, reopens), non-enchanter: no DE key/advice unless ticked.
+  combat with the list open (closes, reopens). Non-enchanter (default Tradable only): advice on BoE greens,
+  none on soulbound ones (bags, equipped, BoP loot), `X` refuses soulbound. Mail: set the name, Send Mail tab →
+  button below the mail window mails (>12 items = two mails), marks gone; enchanter takes them out (also
+  with a mail addon's Open All) → marked + chat line at close; unknown name → items back in the bags, still
+  marked; item on cursor / attachments in the form → refused with a note.
   Bank: `N` marks (purse icon, other mark swapped), open the bank → marked items go in (stackables onto a
   matching bank stack), chat summary; mark one while the bank is open → goes in at once; bank full → items
   stay marked + note; auto-deposit off → Deposit button / `/bplan deposit`; hover a bank item → no `N`
