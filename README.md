@@ -79,7 +79,8 @@ On a character that can't disenchant, the items you mark for disenchanting are m
 disenchants for you.
 
 1. Set your disenchanter once: type the name on the *Disenchanting* page of the settings, or
-   `/bplan mailto Name` (Name-Realm for a connected realm). It is saved per realm, for all your characters there.
+   `/bplan mailto Name`. On WoW Forever, type the full name: first name and surname, with the space
+   (`/bplan mailto Vystery Smith`). On Retail, use Name-Realm for a connected realm. It is saved per realm, for all your characters there.
 2. Mark items with the disenchant key. With *Tradable items only*, the advice tells you which items are
    worth more disenchanted, and only items you can mail (not soulbound) can be marked.
 3. At a mailbox, open the **Send Mail** tab and click the button below the mail window (or the button on the

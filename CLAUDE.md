@@ -12,12 +12,17 @@ No external libraries; plain Lua/XML + Blizzard API. Optional integrations: **Ba
 
 - **`Compat.lua` is the only file that knows which client it runs on.** It loads first and exposes
   `ns.Compat`: `flavor`/`isRetail`/`isForever`/`interface`, `CARRIED_BAGS`, `BANK_BAGS`,
-  `ForEachBagFrame(fn)`, `GetSellBlockReason(bag, slot)`. Other files ask it; they never test
+  `ForEachBagFrame(fn)`, `GetSellBlockReason(bag, slot)`, `PlayerFullName()`/`PlayerSurname()`/`HasSurnames()`. Other files ask it; they never test
   `WOW_PROJECT_ID`, the build number or bag IDs themselves. A new client difference = a new Compat field/function.
 - Detect by **capability** (API / `Enum.BagIndex` value exists), not by version. Unknown cases must be
   harmless: a bag ID the client lacks reports 0 slots. The bag/bank layout mirrors Syndicator's
   `Core/Constants.lua` (known to work on both clients); check it when a client changes its bags.
 - `CARRIED_BAGS` (sold from) must never contain bank or keyring IDs.
+- **Character names on Forever have two parts**: a first name and a surname ("Vystery Smith"), and one
+  player's characters often share the first name. `UnitName("player")` returns the surname as its second value
+  there (on Retail that value is the realm, nil for the player). Always use `Compat.PlayerFullName()` /
+  `Compat.HasSurnames()`, keep the space when storing a typed name (only trim + collapse spaces), and
+  compare full names; a first name alone never identifies a character.
 - Adding a client: its interface number on the TOC line (**both** TOCs: `BagPlanner.toc` and the
   legacy stub, see Renamed), Compat branch if its layout differs, the CI check in `release.yml`, and
   RELEASING.md > Supported clients.
@@ -201,7 +206,7 @@ still be on VendorPlanner data:
     account-bound), not locked, and without `Compat.GetSellBlockReason` (refundable: attaching asks to confirm).
   - One mail at a time: the next is attached 0.5s after `MAIL_SEND_SUCCESS`; `MAIL_FAILED` →
     `ClearSendMail()` (attachments back to the bags, still marked) and stop; 15s without an answer → stop;
-    mailbox closed → stop. Refuses to mail to the playing character.
+    mailbox closed → stop. Refuses to mail to the playing character (full name compare, see Multi-client design).
   - Sent items: unmarked, GUID recorded in account-wide `db.deMailed[guid] = { itemID, link, to, from, at }`.
     Receiving (while the mailbox is open, only if something is on its way): `BAG_UPDATE_DELAYED` scan, a GUID
     in `deMailed` (not on the `from` character) → `DisenchantMarks:Mark`. Fallback in case a mailed item gets
