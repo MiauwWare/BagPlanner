@@ -116,11 +116,14 @@ end
 
 -- Any item that is not in the bags (trade window, profession window, loot, mail, merchant, quest
 -- rewards, equipped items, chat links...): only the disenchant info, there is nothing to mark.
+-- guid: the item's own GUID when the tooltip has one (equipped items), for its bound state.
 -- The caller has checked ns.ShowsDisenchantInfo().
-function ns.DecorateItemTooltip(tooltip, link)
+function ns.DecorateItemTooltip(tooltip, link, guid)
     if not link then return end
     local quality = select(3, GetItemInfo(link)) -- not cached yet: the tooltip refreshes when it arrives
     if not (quality and ns.IsDisenchantableLink(link, quality)) then return end
+    -- "Tradable items only": no advice on what this character could not mail to its disenchanter.
+    if ns.IsTradableOnly() and not ns.IsItemMailable(link, guid) then return end
     if AddDisenchantInfo(tooltip, ns.db, link, link, 1, quality) then tooltip:Show() end
 end
 
@@ -153,6 +156,9 @@ function ns.DecorateTooltip(tooltip, guid, bag, slot)
     local hasBankKey = bankKey and bankKey ~= "" and bankKey ~= key and bankKey ~= deKey
     -- Container info only when something below needs it (disenchant planning on).
     local info = deOn and bag and GetContainerItemInfo(bag, slot) or nil
+    -- Disenchant planning applies to this item: disenchantable, and with "tradable items only", mailable.
+    local deItem = info ~= nil and ns.IsDisenchantableLink(info.hyperlink, info.quality)
+        and (not ns.IsTradableOnly() or ns.IsBagItemMailable(bag, slot, info.hyperlink))
     local added = false
 
     if VP:IsMarked(guid) then
@@ -162,7 +168,10 @@ function ns.DecorateTooltip(tooltip, guid, bag, slot)
         AddMarkedLine(tooltip, BANK_MARKED_LINE, bankKey, hasBankKey)
         added = true
     elseif deOn and DisenchantMarks:IsMarked(guid) then
-        AddMarkedLine(tooltip, DE_MARKED_LINE, deKey, hasDEKey)
+        -- A character that can't disenchant mails it to its disenchanter (Mailer.lua): say to whom.
+        local to = not ns.KnowsDisenchant() and ns.GetDisenchanter()
+        AddMarkedLine(tooltip, to and (DE_MARKED_LINE:gsub(" %(BagPlanner%)", ": mail to " .. to .. " (BagPlanner)"))
+            or DE_MARKED_LINE, deKey, hasDEKey)
         added = true
     elseif db.showHint then
         local n = 0
@@ -170,7 +179,7 @@ function ns.DecorateTooltip(tooltip, guid, bag, slot)
             n = n + 1
             hintKeys[n], hintVerbs[n], hintGoals[n] = KeyText(key), "sell", "sale"
         end
-        if hasDEKey and info and ns.IsDisenchantableLink(info.hyperlink, info.quality) then
+        if hasDEKey and deItem then
             n = n + 1
             hintKeys[n], hintVerbs[n], hintGoals[n] = KeyText(deKey), "disenchant", "disenchanting"
         end
@@ -184,8 +193,7 @@ function ns.DecorateTooltip(tooltip, guid, bag, slot)
         end
     end
 
-    if deOn and info and (db.showAdvice or db.showBreakdown)
-        and ns.IsDisenchantableLink(info.hyperlink, info.quality) then
+    if deItem and (db.showAdvice or db.showBreakdown) then
         if AddDisenchantInfo(tooltip, db, guid, info.hyperlink, info.stackCount, info.quality) then added = true end
     end
     if added then tooltip:Show() end

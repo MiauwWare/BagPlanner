@@ -1,7 +1,8 @@
 -- BagPlanner: Disenchant
 -- The non-UI half of disenchant planning:
---   * is it on for this character (per-character setting; by default: does the character know Disenchant)
---   * can an item be disenchanted
+--   * is it on for this character, and for which items (per-character mode: all / tradable only / off;
+--     by default: all for enchanters, tradable only for the others, who mail theirs to an enchanter)
+--   * can an item be disenchanted, can it be mailed
 --   * what is it worth disenchanted (Auctionator's estimate from its latest auction house scan)
 --   * the advice: which earns more, the vendor or disenchanting
 -- No frames, no events. The window and its secure Disenchant button live in DisenchantList.lua.
@@ -37,27 +38,96 @@ function ns.GetDisenchantSpellName()
     return GetSpellName and GetSpellName(DISENCHANT_SPELL) or nil
 end
 
--- Per character. nil = automatic: on when this character knows Disenchant (so it follows the
--- profession when it is learned or dropped); true / false = the player's own choice.
-function ns.IsDisenchantEnabled()
-    local char = ns.char
-    if not char then return false end
-    if char.disenchant == nil then return ns.KnowsDisenchant() end
-    return char.disenchant
+-- Disenchant planning mode, per character:
+--   "all"       every disenchantable item: advice, breakdown, marking
+--   "tradable"  only items this character can mail (not soulbound): for an alt that mails its
+--               disenchanting to an enchanter (Mailer.lua). Soulbound items get no advice and can't be marked.
+--   "off"       nothing
+-- char.disenchant: nil = automatic ("all" when this character knows Disenchant, else "tradable"; it
+-- follows the profession when it is learned or dropped), or the player's own choice. Saved true / false
+-- (before the modes existed) read as "all" / "off".
+local MODES = { all = true, tradable = true, off = true }
+
+function ns.GetDefaultDisenchantMode()
+    return ns.KnowsDisenchant() and "all" or "tradable"
 end
 
-function ns.SetDisenchantEnabled(value)
-    if not ns.char then return end
-    value = value and true or false
-    -- Only a choice that differs from the automatic value is stored, so ticking the box back to
-    -- what the profession says returns the character to "automatic".
-    if value == ns.KnowsDisenchant() then
-        ns.char.disenchant = nil
-    else
-        ns.char.disenchant = value
-    end
+function ns.GetDisenchantMode()
+    local char = ns.char
+    if not char then return "off" end
+    local v = char.disenchant
+    if v == true then return "all" end
+    if v == false then return "off" end
+    if MODES[v] then return v end
+    return ns.GetDefaultDisenchantMode()
+end
+
+function ns.SetDisenchantMode(mode)
+    if not (ns.char and MODES[mode]) then return end
+    -- Only a choice that differs from the automatic value is stored, so picking what the profession
+    -- says returns the character to "automatic".
+    ns.char.disenchant = mode ~= ns.GetDefaultDisenchantMode() and mode or nil
     if ns.SyncBinding then ns.SyncBinding() end
-    ns.FireMarksChanged() -- overlays, Baganator, list windows
+    ns.FireMarksChanged() -- overlays, Baganator, list windows, mail button
+end
+
+function ns.IsDisenchantEnabled() return ns.GetDisenchantMode() ~= "off" end
+function ns.IsTradableOnly() return ns.GetDisenchantMode() == "tradable" end
+
+---------------------------------------------------------------------------
+-- Can it be mailed (the "tradable" mode, Mailer.lua)
+---------------------------------------------------------------------------
+-- Mailable = not bound to this character. Account-bound items (Retail) count as mailable: they can
+-- go to your own characters, and the server refuses anyone else. Bound items with a loot trade timer
+-- can be traded but not mailed, so "bound" is the test.
+
+local IsBound = C_Item and C_Item.IsBound
+local GetItemLocationByGUID = C_Item and C_Item.GetItemLocation
+local ItemBind = Enum.ItemBind or {}
+local BIND_ON_PICKUP = ItemBind.OnAcquire or 1
+local BIND_QUEST = ItemBind.Quest or 4
+local ACCOUNT_BIND = {
+    [ItemBind.ToWoWAccount or 7] = true,
+    [ItemBind.ToBnetAccount or 8] = true,
+    [ItemBind.ToBnetAccountUntilEquipped or 9] = true,
+}
+
+local function BindType(link)
+    return link and select(14, GetItemInfo(link)) or nil
+end
+
+local function IsLocationMailable(loc, link)
+    local ok, bound = pcall(IsBound, loc)
+    if not ok then return nil end -- unknown: the caller falls back to the item's bind type
+    return not bound or ACCOUNT_BIND[BindType(link) or -1] == true
+end
+
+local bagLoc = ItemLocation and ItemLocation.CreateFromBagAndSlot and ItemLocation:CreateFromBagAndSlot(0, 1)
+
+-- An item in the bags (or bank): can this character mail it?
+function ns.IsBagItemMailable(bag, slot, link)
+    if IsBound and bagLoc and bagLoc.SetBagAndSlot then
+        bagLoc:SetBagAndSlot(bag, slot)
+        local mailable = IsLocationMailable(bagLoc, link)
+        if mailable ~= nil then return mailable end
+    end
+    local bind = BindType(link)
+    return bind ~= BIND_ON_PICKUP and bind ~= BIND_QUEST
+end
+
+-- Any other item (equipped, loot, quest reward, trade window, chat link...). With its GUID, the bound
+-- state of that very item; without (most windows), its bind type: bind on pickup and quest items
+-- can't be mailed once you have them, bind on equip and unbound items can.
+function ns.IsItemMailable(link, guid)
+    if guid and IsBound and GetItemLocationByGUID then
+        local ok, loc = pcall(GetItemLocationByGUID, guid)
+        if ok and loc then
+            local mailable = IsLocationMailable(loc, link)
+            if mailable ~= nil then return mailable end
+        end
+    end
+    local bind = BindType(link)
+    return bind ~= BIND_ON_PICKUP and bind ~= BIND_QUEST
 end
 
 ---------------------------------------------------------------------------
@@ -96,6 +166,10 @@ function ns.CheckDisenchantable(bag, slot, info)
     if not ns.IsDisenchantableLink(link, info.quality)
         or TooltipHasLine(bag, slot, ITEM_DISENCHANT_NOT_DISENCHANTABLE) then
         return false, (link or "That item") .. " can't be disenchanted"
+    end
+    if ns.IsTradableOnly() and not ns.IsBagItemMailable(bag, slot, link) then
+        return false, (link or "That item") .. " is soulbound, and this character plans disenchanting for "
+            .. "tradable items only (BagPlanner settings, Disenchanting page)"
     end
     return true
 end

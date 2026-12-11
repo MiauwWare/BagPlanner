@@ -6,6 +6,16 @@ local _, ns = ...
 -- Newest first. Blocks: { "h", title } | { "li", level, text } | { "p", text }.
 function ns.GetChangelogData()
 	return {
+		{ version = "Unreleased", date = nil, blocks = {
+			{ "h", "New" },
+			{ "li", 1, "|cffffd100Mail your disenchanting to your enchanter.|r On a character that can't disenchant, items you mark with the disenchant key (default |cff8fd3ffX|r) are now for mailing to the character that disenchants for you." },
+			{ "li", 2, "Type your disenchanter's name on the Disenchanting page of the settings, or with |cff8fd3ff/bplan mailto Name|r. It is saved per realm, for all your characters there." },
+			{ "li", 2, "At a mailbox, open the |cffffd100Send Mail|r tab and click the button below the mail window (or the button on the Disenchanting tab, or type |cff8fd3ff/bplan mail|r). Every marked item that can be mailed goes out, up to 12 per mail, and its mark is removed." },
+			{ "li", 2, "When your disenchanter takes them out of the mail, they are |cffffd100marked for disenchanting|r there by themselves, ready for the Disenchanting tab's one-click button." },
+			{ "h", "Improved" },
+			{ "li", 1, "|cffffd100Disenchant planning has three choices|r per character instead of on/off: All items, Tradable items only or Off. With Tradable items only, the vendor-or-disenchant advice and the breakdown only show on items this character can mail (not soulbound), and soulbound items can't be marked: perfect for seeing what is worth sending to your enchanter." },
+			{ "li", 2, "Characters that know Enchanting start on All items, all your other characters on Tradable items only. Pick Off to hide it all." },
+		} },
 		{ version = "v1.5.0", date = "2026-12-10", blocks = {
 			{ "h", "New" },
 			{ "li", 1, "|cffffd100Bank planning.|r Hover an item in your bags and press the bank key (default |cff8fd3ffN|r) to mark it for the bank. It gets a purse icon in your bags and in Baganator. The next time you open your bank, every marked item is put in by itself, and its mark is removed." },

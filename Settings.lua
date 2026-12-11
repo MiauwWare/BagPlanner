@@ -154,6 +154,68 @@ function KeyRow:Release()
 end
 
 ---------------------------------------------------------------------------
+-- Text input row (mixin for BagPlannerEditRowTemplate): saves on Enter and when focus leaves,
+-- Escape puts the saved value back.
+---------------------------------------------------------------------------
+
+BagPlannerEditRowMixin = {}
+local EditRow = BagPlannerEditRowMixin
+
+local function EditSave(box)
+    local row = box:GetParent()
+    if row.data then row.data.setting:SetValue(box:GetText() or "") end
+    row:Refresh()
+end
+
+local function SetUpEditOnFirstInit(row)
+    if row.cbrHandles then return end
+    row.cbrHandles = Settings.CreateCallbackHandleContainer()
+    Mixin(row.Tooltip, DefaultTooltipMixin)
+    row.Tooltip:OnLoad()
+    local box = row.EditBox
+    box:SetScript("OnEnterPressed", function(b) b:ClearFocus() end) -- saves in OnEditFocusLost
+    box:SetScript("OnEscapePressed", function(b)
+        b.cancel = true
+        b:ClearFocus()
+    end)
+    box:SetScript("OnEditFocusLost", function(b)
+        if b.cancel then
+            b.cancel = nil
+            b:GetParent():Refresh()
+        else
+            EditSave(b)
+        end
+    end)
+end
+
+function EditRow:Init(initializer)
+    SetUpEditOnFirstInit(self)
+    self.data = initializer.data
+    self.Text:SetText(initializer:GetName())
+    self.Text:SetPoint("LEFT", self, "LEFT", LABEL_INSET, 0)
+    self.Text:SetPoint("RIGHT", self, "CENTER", -85, 0)
+    self.Tooltip:SetTooltipFunc(function()
+        Settings.InitTooltip(initializer:GetName(), initializer:GetTooltip())
+    end)
+    self.cbrHandles:SetOnValueChangedCallback(self.data.setting:GetVariable(), function(row) row:Refresh() end, self)
+    self:Refresh()
+end
+
+function EditRow:Refresh()
+    if not self.data or self.EditBox:HasFocus() then return end
+    self.EditBox:SetText(self.data.setting:GetValue() or "")
+    self.EditBox:SetCursorPosition(0)
+end
+
+function EditRow:Release()
+    self.EditBox.cancel = true
+    self.EditBox:ClearFocus()
+    self.EditBox.cancel = nil
+    self.cbrHandles:Unregister()
+    self.data = nil
+end
+
+---------------------------------------------------------------------------
 -- Text row (credit)
 ---------------------------------------------------------------------------
 
@@ -294,30 +356,56 @@ local function BuildSettings()
 
     -- Per character, and its default follows the profession (Disenchant.lua). Spells are not
     -- always known yet while the addon loads, so the default is looked up when it is needed.
-    local deEnabled = Settings.RegisterProxySetting(de, "BagPlanner_disenchant", Settings.VarType.Boolean,
-        "Plan disenchanting (this character)", ns.KnowsDisenchant(),
-        ns.IsDisenchantEnabled, ns.SetDisenchantEnabled)
-    if type(deEnabled.GetDefaultValue) == "function" then
-        function deEnabled:GetDefaultValue() return ns.KnowsDisenchant() end
+    local deMode = Settings.RegisterProxySetting(de, "BagPlanner_disenchantMode", Settings.VarType.String,
+        "Disenchant planning (this character)", ns.GetDefaultDisenchantMode(),
+        ns.GetDisenchantMode, ns.SetDisenchantMode)
+    if type(deMode.GetDefaultValue) == "function" then
+        function deMode:GetDefaultValue() return ns.GetDefaultDisenchantMode() end
     end
-    Settings.CreateCheckbox(de, deEnabled,
-        "Mark items for disenchanting with their own key, see whether vendoring or disenchanting earns "
-        .. "more, and disenchant marked items one click at a time from the disenchant list.\n\n"
-        .. "Saved per character. On by default for characters that know Enchanting.")
+    local CreateDropdown = Settings.CreateDropdown or Settings.CreateDropDown
+    CreateDropdown(de, deMode, function()
+        local container = Settings.CreateControlTextContainer()
+        container:Add("all", "All items")
+        container:Add("tradable", "Tradable items only")
+        container:Add("off", "Off")
+        return container:GetData()
+    end,
+        "Which items get disenchant planning on this character: the mark-for-disenchant key, the "
+        .. "vendor-or-disenchant advice and the disenchant breakdown on tooltips.\n\n"
+        .. "All items: every disenchantable item.\n"
+        .. "Tradable items only: only items this character can mail (not soulbound). For characters that "
+        .. "mail their disenchanting to your enchanter: the advice shows what is worth sending.\n"
+        .. "Off: none of it.\n\n"
+        .. "Saved per character. Default: All items for characters that know Enchanting, Tradable items only "
+        .. "for the others.")
+
+    local mailTo = Settings.RegisterProxySetting(de, "BagPlanner_deMailTo", Settings.VarType.String,
+        "Disenchanter (mail to)", "",
+        function() return ns.GetDisenchanter() or "" end, ns.SetDisenchanter)
+    deLayout:AddInitializer(Settings.CreateSettingInitializer("BagPlannerEditRowTemplate",
+        Settings.CreateSettingInitializerData(mailTo, nil,
+            "The character that disenchants for you. On characters that can't disenchant, items marked for "
+            .. "disenchanting are mailed there: open a mailbox, then the Send Mail tab, and click the button "
+            .. "below the mail window (or on the Disenchanting tab). When your disenchanter takes them out of "
+            .. "the mail, they are marked for disenchanting there.\n\n"
+            .. "Type the name and press Enter (Name-Realm for a connected realm). Saved per realm, for all your "
+            .. "characters there. Also: /bplan mailto Name.")))
 
     KeybindRow(de, deLayout, "deKeybind", "Mark for disenchant keybind",
         "Hover an item in your bags and press this key to mark or unmark it for disenchanting. "
         .. "Marking it for disenchanting removes a mark for sale or for the bank, and the other way around.\n\n"
         .. KEY_HOW .. " It must differ from your other BagPlanner keys.\n\n"
         .. "Like those, it is only taken over while a bag item's tooltip is showing and you are out of "
-        .. "combat, and only while disenchant planning is on.")
+        .. "combat, and only while disenchant planning is on. With Tradable items only, soulbound items "
+        .. "can't be marked.")
 
     Settings.CreateCheckbox(de,
         Proxy(de, "showAdvice", Settings.VarType.Boolean, "Vendor or disenchant advice on tooltips"),
         "On disenchantable items, adds a line saying which earns more: selling it to a "
         .. "vendor, or disenchanting it and selling the materials.\n\n"
         .. "Disenchant values are Auctionator's estimate, based on its latest auction house scan. Without "
-        .. "Auctionator, or before you have scanned, there is no advice.")
+        .. "Auctionator, or before you have scanned, there is no advice.\n\n"
+        .. "Which items get it: Disenchant planning above (all items, tradable items only, or off).")
 
     Settings.CreateCheckbox(de,
         Proxy(de, "showBreakdown", Settings.VarType.Boolean, "Show what items disenchant into"),
