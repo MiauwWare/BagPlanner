@@ -7,7 +7,8 @@ Bank trips work the same way: mark an item with the bank key, and it goes into y
 you open it.
 
 Enchanters can plan their disenchanting the same way: mark items with a second key, see whether
-vendoring or disenchanting earns more, and disenchant everything marked one click at a time.
+vendoring or disenchanting earns more, and disenchant everything marked one click at a time. Your other
+characters can mark what is worth disenchanting and mail it all to your enchanter in one click.
 
 Works on **WoW Forever** and **Retail** (same download).
 
@@ -44,7 +45,8 @@ enabled. The slash command is now `/bplan`.
 
 ## Disenchanting
 
-On by default for characters that know Enchanting (turn it on or off per character in the settings).
+Set per character in the settings: *All items* (the default for characters that know Enchanting),
+*Tradable items only* (the default for your other characters: only items they can mail, see below) or *Off*.
 
 1. Hover a weapon or armor piece (green, blue or purple) in your bags and press the disenchant key
    (default **X**). The tooltip shows *Marked for disenchanting*, and the slot gets the Disenchant icon.
@@ -70,6 +72,22 @@ advice and the list shows `?`.
 - Once you have used the Disenchanting tab, the BagPlanner window can't stay open in combat (casting from
   it is a protected action). It closes when combat starts and comes back afterwards.
 - The disenchant key is X rather than D, because D is a movement key.
+
+### Mailing to your enchanter
+
+On a character that can't disenchant, the items you mark for disenchanting are mailed to the character that
+disenchants for you.
+
+1. Set your disenchanter once: type the name on the *Disenchanting* page of the settings, or
+   `/bplan mailto Name` (Name-Realm for a connected realm). It is saved per realm, for all your characters there.
+2. Mark items with the disenchant key. With *Tradable items only*, the advice tells you which items are
+   worth more disenchanted, and only items you can mail (not soulbound) can be marked.
+3. At a mailbox, open the **Send Mail** tab and click the button below the mail window (or the button on the
+   Disenchanting tab, or `/bplan mail`). Every marked item goes out, up to 12 per mail, and its mark is removed.
+4. When your disenchanter takes the items out of the mail, they are marked for disenchanting there by
+   themselves. Open the Disenchanting tab and click away.
+
+The mail form must be empty (no attachments or money of your own) when you click; postage is paid as usual.
 
 ## Behavior
 
@@ -101,8 +119,9 @@ The settings are split into pages: expand **BagPlanner** in the AddOns list to s
 - **BagPlanner** (general): keybind hint on unmarked item tooltips, icons on marked items, the minimap
   button, a button to unmark everything, and what's new after an update.
 - **Vendoring**: the mark-for-sale keybind, auto-sell when a vendor opens, and a chat summary after selling.
-- **Disenchanting**: disenchant planning on/off (per character), the mark-for-disenchant keybind, and the
-  vendor-or-disenchant advice and breakdown on tooltips.
+- **Disenchanting**: disenchant planning (all items / tradable items only / off, per character), your
+  disenchanter's name (per realm), the mark-for-disenchant keybind, and the vendor-or-disenchant advice
+  and breakdown on tooltips.
 - **Banking**: the mark-for-bank keybind, auto-deposit when the bank opens, and a chat summary after
   depositing.
 
@@ -124,6 +143,8 @@ In Baganator you can move or hide the icons under its icon-corner settings (the 
 | `/bplan bank` | Open the BagPlanner window on its Banking tab (or Alt-click the minimap button) |
 | `/bplan changelog` | Show what's new in this and earlier versions (or Shift-click the minimap button) |
 | `/bplan sell` | Sell marked items now (at a vendor). Useful when auto-sell is off. |
+| `/bplan mail` | Mail the items marked for disenchanting to your disenchanter (at a mailbox, Send Mail tab open). |
+| `/bplan mailto Name` | Set your disenchanter on this realm (`/bplan mailto none` clears it). |
 | `/bplan deposit` | Put the items marked for the bank in it now (at the bank). Useful when auto-deposit is off. |
 | `/bplan prune` | Remove marks for items you no longer have. Open your bank first, or use `/bplan prune force`. |
 | `/bplan clear` | Unmark everything (for sale, for disenchanting and for the bank) |

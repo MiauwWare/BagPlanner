@@ -1,5 +1,19 @@
 # BagPlanner
 
+## Unreleased
+
+### New
+
+- **Mail your disenchanting to your enchanter.** On a character that can't disenchant, items you mark with the disenchant key (default `X`) are now for mailing to the character that disenchants for you.
+  - Type your disenchanter's name on the *Disenchanting* page of the settings, or with `/bplan mailto Name`. It is saved per realm, for all your characters there.
+  - At a mailbox, open the **Send Mail** tab and click the button below the mail window (or the button on the Disenchanting tab, or type `/bplan mail`). Every marked item that can be mailed goes out, up to 12 per mail, and its mark is removed.
+  - When your disenchanter takes them out of the mail, they are **marked for disenchanting** there by themselves, ready for the Disenchanting tab's one-click button.
+
+### Improved
+
+- **Disenchant planning has three choices** per character instead of on/off: *All items*, *Tradable items only* or *Off*. With *Tradable items only*, the vendor-or-disenchant advice and the breakdown only show on items this character can mail (not soulbound), and soulbound items can't be marked: perfect for seeing what is worth sending to your enchanter.
+  - Characters that know Enchanting start on *All items*, all your other characters on *Tradable items only*. Pick *Off* to hide it all.
+
 ## v1.5.0 (2026-12-10)
 
 ### New
