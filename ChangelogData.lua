@@ -6,7 +6,7 @@ local _, ns = ...
 -- Newest first. Blocks: { "h", title } | { "li", level, text } | { "p", text }.
 function ns.GetChangelogData()
 	return {
-		{ version = "Unreleased", date = nil, blocks = {
+		{ version = "v1.6.0", date = "2026-12-11", blocks = {
 			{ "h", "New" },
 			{ "li", 1, "|cffffd100Mail your disenchanting to your enchanter.|r On a character that can't disenchant, items you mark with the disenchant key (default |cff8fd3ffX|r) are now for mailing to the character that disenchants for you." },
 			{ "li", 2, "Type your disenchanter's name on the Disenchanting page of the settings, or with |cff8fd3ff/bplan mailto Name|r. It is saved per realm, for all your characters there." },
