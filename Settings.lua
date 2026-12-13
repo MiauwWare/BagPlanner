@@ -343,6 +343,12 @@ local function BuildSettings()
         "Sell marked items as soon as you open a vendor. When off, type /bplan sell at a vendor.")
 
     Settings.CreateCheckbox(sell,
+        Proxy(sell, "sellTradeable", Settings.VarType.Boolean, "Sell tradeable items without asking"),
+        "Marked items you can still trade with your group (loot trade timer) are sold like any other "
+        .. "marked item. When off, BagPlanner asks you first with a popup for each one: Sell or Keep "
+        .. "(a kept item stays marked).")
+
+    Settings.CreateCheckbox(sell,
         Proxy(sell, "announce", Settings.VarType.Boolean, "Chat summary after selling"),
         "Print what was sold and for how much.")
 

@@ -103,8 +103,11 @@ The mail form must be empty (no attachments or money of your own) when you click
   copy will not sell it again.
 - Items in your bank stay marked and are sold once they are back in your bags at a vendor.
 - Items with no vendor value can't be marked.
-- Items the vendor would ask you to confirm (still refundable, or still tradeable with your group) are
-  not sold automatically. They stay marked and are sold once the timer runs out, or you can sell them by hand.
+- Items you can still trade with your group (loot trade timer) are sold only after you say so: BagPlanner
+  asks with a popup for each one (**Sell** or **Keep**; a kept item stays marked). Turn on *Sell tradeable
+  items without asking* to skip the popup.
+- Items you can still return for a refund are not sold automatically. They stay marked and are sold once the
+  refund timer runs out, or you can sell them by hand.
 - On Retail, items in your reagent bag are sold too, and marks on items in your warband bank are kept.
 - The key only does something while you hover a bag item, and not in combat. The rest of the time it
   keeps whatever it normally does.
@@ -119,7 +122,8 @@ The settings are split into pages: expand **BagPlanner** in the AddOns list to s
 
 - **BagPlanner** (general): keybind hint on unmarked item tooltips, icons on marked items, the minimap
   button, a button to unmark everything, and what's new after an update.
-- **Vendoring**: the mark-for-sale keybind, auto-sell when a vendor opens, and a chat summary after selling.
+- **Vendoring**: the mark-for-sale keybind, auto-sell when a vendor opens, selling tradeable items
+  without asking, and a chat summary after selling.
 - **Disenchanting**: disenchant planning (all items / tradable items only / off, per character), your
   disenchanter's name (per realm), the mark-for-disenchant keybind, and the vendor-or-disenchant advice
   and breakdown on tooltips.

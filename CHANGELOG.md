@@ -1,5 +1,13 @@
 # BagPlanner
 
+## Unreleased
+
+### Improved
+
+- **Marked items you can still trade** with your group (loot trade timer) are no longer just skipped at the vendor. BagPlanner now asks you with a popup for each one: **Sell** sells it, **Keep** leaves it marked for later.
+  - Don't want to be asked? Turn on *Sell tradeable items without asking* on the *Vendoring* page of the settings, and they are sold like any other marked item.
+  - Items you can still return for a refund are still never sold automatically.
+
 ## v1.6.2 (2026-12-13)
 
 ### Fixed
