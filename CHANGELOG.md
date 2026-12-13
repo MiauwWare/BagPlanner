@@ -1,5 +1,11 @@
 # BagPlanner
 
+## v1.6.2 (2026-12-13)
+
+### Fixed
+
+- The **mail to your disenchanter** button below the mail window is smaller and no longer covers the Inbox / Send Mail tabs. A long name is shortened; hover the button to see it in full.
+
 ## v1.6.1 (2026-12-11)
 
 ### Fixed
