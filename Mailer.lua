@@ -39,7 +39,7 @@ local NEXT_DELAY = 0.5     -- seconds between a mail's success and the next mail
 local SEND_TIMEOUT = 15    -- seconds without an answer from the server: give up
 local KEEP_SECONDS = 31 * 24 * 3600 -- mail is returned or deleted after 30 days
 
-local floor, max = math.floor, math.max
+local floor, max, min = math.floor, math.max, math.min
 local PickupContainerItem = C_Container.PickupContainerItem
 local GetContainerItemInfo = C_Container.GetContainerItemInfo
 local GetContainerItemID = C_Container.GetContainerItemID
@@ -468,7 +468,18 @@ function UpdateMailButton()
     end
     local text, enabled = Mailer:ButtonState(n)
     mailButton:SetText(text)
-    mailButton:SetWidth(max(160, mailButton:GetFontString():GetStringWidth() + 30))
+    -- Fit the text, but never reach over the Inbox / Send Mail tabs to the left of the button (a long
+    -- name is cut short with "..."; the tooltip names the recipient).
+    local fs = mailButton:GetFontString()
+    local textWidth = fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth() or fs:GetStringWidth()
+    local room = 170
+    local lastTab = MailFrameTab2 or _G["MailFrameTab" .. (MailFrame.numTabs or 2)]
+    local right, tabRight = MailFrame:GetRight(), lastTab and lastTab:GetRight()
+    if right and tabRight then room = max(60, right - tabRight - 6) end
+    local width = min(room, max(80, textWidth + 20))
+    mailButton:SetWidth(width)
+    fs:SetWidth(width - 12)
+    fs:SetWordWrap(false)
     mailButton:SetEnabled(enabled)
     mailButton:Show()
 end
@@ -476,7 +487,10 @@ end
 local function CreateMailButton()
     if mailButton or not (SendMailFrame and MailFrame) then return end
     mailButton = CreateFrame("Button", "BagPlannerMailButton", SendMailFrame, "UIPanelButtonTemplate")
-    mailButton:SetHeight(24)
+    mailButton:SetHeight(20)
+    mailButton:SetNormalFontObject(GameFontNormalSmall)
+    mailButton:SetHighlightFontObject(GameFontHighlightSmall)
+    mailButton:SetDisabledFontObject(GameFontDisableSmall)
     mailButton:SetPoint("TOPRIGHT", MailFrame, "BOTTOMRIGHT", 0, -2)
     mailButton:SetScript("OnClick", function() Mailer:Start() end)
     mailButton:SetScript("OnEnter", ButtonOnEnter)

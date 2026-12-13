@@ -6,6 +6,10 @@ local _, ns = ...
 -- Newest first. Blocks: { "h", title } | { "li", level, text } | { "p", text }.
 function ns.GetChangelogData()
 	return {
+		{ version = "v1.6.2", date = "2026-12-13", blocks = {
+			{ "h", "Fixed" },
+			{ "li", 1, "The |cffffd100mail to your disenchanter|r button below the mail window is smaller and no longer covers the Inbox / Send Mail tabs. A long name is shortened; hover the button to see it in full." },
+		} },
 		{ version = "v1.6.1", date = "2026-12-11", blocks = {
 			{ "h", "Fixed" },
 			{ "li", 1, "|cffffd100WoW Forever names with a surname|r now work for mailing to your disenchanter. The space between the first name and the surname was removed when you typed the name, so the mail went nowhere; type the full name, e.g. |cff8fd3ff/bplan mailto Vystery Smith|r. If you set your disenchanter in 1.6.0, BagPlanner asks you once at login to set it again." },
