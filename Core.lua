@@ -23,6 +23,9 @@ ns.DEFAULTS = {
     bankKeybind = "N",
     autoSell = true,    -- sell marked items automatically when a merchant opens
     announce = true,    -- chat summary after selling
+    -- Sell marked items that can still be traded (loot trade timer) without asking. Off: BagPlanner
+    -- asks with a popup for each one (Seller.lua).
+    sellTradeable = false,
     autoDeposit = true,     -- put marked items in the bank automatically when the bank opens
     announceDeposit = true, -- chat summary after depositing (problems are always reported)
     showOverlay = true, -- coin / disenchant / bank icon on marked bag slots

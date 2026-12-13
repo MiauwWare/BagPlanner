@@ -74,6 +74,7 @@ still be on VendorPlanner data:
    so the capture UI rejects mouse buttons and a one-time migration (`keyMigrated`) resets old
    `ALT-J`/`BUTTON*` values to the default.
 2. Next time a merchant opens, marked items are **sold automatically** (toggleable; `/bplan sell` manual).
+   Items still tradeable (loot trade timer) ask first in a popup, unless `sellTradeable` is on.
 3. **Per-instance, not per-itemID.** Two identical items, one marked → only that one is sold.
 4. **A stack is one unit.** Split 20 into 10+10, mark one stack → only that stack is sold.
 5. Marks **persist** across `/reload`, logout, restarts (SavedVariables).
@@ -169,8 +170,17 @@ still be on VendorPlanner data:
   - A mark is removed when its GUID **disappears from carried bags during the session** (sold by us, by hand,
     or another vendor addon like NightVend). After `MERCHANT_CLOSED`, in-flight sales re-checked 1.5s later.
   - `hasNoValue` items cannot be marked and are skipped at sale time.
-  - Items whose sale opens a confirmation popup (`Compat.GetSellBlockReason`: refundable purchase,
-    loot trade timer) are skipped once per visit, stay marked, and get a chat note. Never sell through a popup.
+  - Items whose sale opens a confirmation popup (`Compat.GetSellBlockReason`): a **refundable purchase** is
+    skipped once per visit, stays marked, and gets a chat note. Never sell those through a popup.
+  - **Still tradeable** (loot trade timer; user request): by default BagPlanner asks first with its own popup
+    (`BAGPLANNER_SELL_TRADEABLE`, Sell / Keep, one item at a time, queue independent of the sale session;
+    any other way the popup closes = Keep, item stays marked). With `sellTradeable` on, the loop sends them
+    without asking. Either way the sale is `UseContainerItem` (the game puts the item on the cursor and fires
+    `MERCHANT_CONFIRM_TRADE_TIMER_REMOVAL`), and the handler calls `SellCursorItem()` (what Blizzard's
+    popup's OnAccept does) **only** for the sale we just sent (`expect`, ≤2s, same itemID on the cursor);
+    the player's own sales get Blizzard's popup as usual. Blizzard's popup is never touched (it hides itself
+    when the cursor is empty). Nothing else is sent while the cursor holds an item or `expect` is live.
+    Unverified in game: that `SellCursorItem` from addon code works without a hardware event.
   - Only carried bags (`Compat.CARRIED_BAGS`: backpack, 4 bags, reagent bag) are sold from. Banked marked items stay marked.
 - **Mark sets** (`Core.lua`): `ns.SellMarks` (`char.marks`), `ns.DisenchantMarks` (`char.deMarks`) and
   `ns.BankMarks` (`char.bankMarks`), one `MarkSet` class (cached count,
@@ -318,7 +328,7 @@ Shared state lives on the addon namespace `ns`; `_G.BagPlanner` exposes the `VP`
 
 ## Saved data
 
-- `BagPlannerDB` (account): `keybind` (string, `""` = disabled), `deKeybind`, `bankKeybind`, `autoSell`, `announce`, `autoDeposit`, `announceDeposit`, `showOverlay`, `showHint`, `showAdvice`, `showBreakdown`, `showMinimap`, `showWhatsNew`, `deMailTo` (`[realm] = name`);
+- `BagPlannerDB` (account): `keybind` (string, `""` = disabled), `deKeybind`, `bankKeybind`, `autoSell`, `announce`, `sellTradeable`, `autoDeposit`, `announceDeposit`, `showOverlay`, `showHint`, `showAdvice`, `showBreakdown`, `showMinimap`, `showWhatsNew`, `deMailTo` (`[realm] = name`);
   data: `deMailed` (`[guid] = { itemID, link, to, from, at }`, items mailed for disenchanting, on their way);
   UI state (no settings row): `minimapAngle`, `listWindow`, `listTab` (`"sell"`/`"disenchant"`/`"bank"`), `changelogWindow`, `lastSeenVersion`.
 - `BagPlannerCharDB` (per character): `marks[guid]` (for sale), `deMarks[guid]` (for disenchanting) and
