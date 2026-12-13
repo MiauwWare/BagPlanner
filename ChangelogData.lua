@@ -6,7 +6,7 @@ local _, ns = ...
 -- Newest first. Blocks: { "h", title } | { "li", level, text } | { "p", text }.
 function ns.GetChangelogData()
 	return {
-		{ version = "Unreleased", date = nil, blocks = {
+		{ version = "v1.6.3", date = "2026-12-13", blocks = {
 			{ "h", "Improved" },
 			{ "li", 1, "|cffffd100Marked items you can still trade|r with your group (loot trade timer) are no longer just skipped at the vendor. BagPlanner now asks you with a popup for each one: |cffffd100Sell|r sells it, |cffffd100Keep|r leaves it marked for later." },
 			{ "li", 2, "Don't want to be asked? Turn on Sell tradeable items without asking on the Vendoring page of the settings, and they are sold like any other marked item." },
