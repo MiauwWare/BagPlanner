@@ -6,6 +6,16 @@ local _, ns = ...
 -- Newest first. Blocks: { "h", title } | { "li", level, text } | { "p", text }.
 function ns.GetChangelogData()
 	return {
+		{ version = "Unreleased", date = nil, blocks = {
+			{ "h", "New" },
+			{ "li", 1, "|cffffd100Auto-plan: let BagPlanner plan your bags for you.|r The new Auto-plan tab of the BagPlanner window shows what your rules do with every item in your bags: what gets sold, what gets disenchanted, and what is kept, each with the reason. Click |cffffd100Apply|r and the items are marked; your next vendor visit does the rest. Also: |cff8fd3ff/bplan plan|r." },
+			{ "li", 2, "|cffffd100Rules you can set|r (the tab's Rules button, or the new Auto-plan page of the settings): junk, gear (sold or disenchanted, whichever earns more, up to Rare), materials and other items (sold unless the auction house pays at least 200% of the vendor price), consumables and recipes (off by default)." },
+			{ "li", 2, "|cffffd100What you want to keep stays kept:|r items you marked yourself, items in an equipment set, possible upgrades, quest items, your hearthstone and profession tools, and anything on your |cffffd100keep list|r. Right-click an item on the tab to always keep it." },
+			{ "li", 2, "|cffffd100Auto-plan cleans up after itself.|r Change a rule and Apply again: its old marks that no longer fit are removed. Remove one of its marks yourself and it leaves that item alone." },
+			{ "li", 2, "Fully hands-off: turn on Auto-plan my bags when I open a vendor." },
+			{ "h", "Improved" },
+			{ "li", 1, "|cffffd100Soulbound items get advice on your other characters too.|r With Tradable items only (the default on characters that don't know Enchanting), a soulbound weapon or armor piece in your bags now says Best: Vendor (soulbound): that character can't disenchant it or mail it to your enchanter. Auto-plan marks those for sale. The disenchant key and the breakdown still skip them." },
+		} },
 		{ version = "v1.6.3", date = "2026-12-13", blocks = {
 			{ "h", "Improved" },
 			{ "li", 1, "|cffffd100Marked items you can still trade|r with your group (loot trade timer) are no longer just skipped at the vendor. BagPlanner now asks you with a popup for each one: |cffffd100Sell|r sells it, |cffffd100Keep|r leaves it marked for later." },

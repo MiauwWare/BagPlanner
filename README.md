@@ -43,6 +43,23 @@ enabled. The slash command is now `/bplan`.
 - Only items you carry can be marked for the bank.
 - The bank key is N rather than B, because B opens and closes your bags.
 
+## Auto-plan
+
+Let BagPlanner plan your bags for you. Open the **Auto-plan** tab of the BagPlanner window (`/bplan plan`):
+it lists every item in your bags under *Sell*, *Disenchant* or *Kept*, each with the reason. Click **Apply**
+and the planned items are marked; your next vendor visit sells them.
+
+- **Rules** (the tab's Rules button, or the *Auto-plan* page of the settings): junk, gear (sold or
+  disenchanted, whichever earns more, up to Rare), materials and other items (sold unless the auction house
+  pays at least 200% of the vendor price, from Auctionator's latest scan), consumables and recipes (off by
+  default).
+- **Always kept:** items you marked yourself, items in an equipment set, possible upgrades, quest items,
+  keys, bags, mounts, pets, toys, your hearthstone and profession tools, and your **keep list**:
+  right-click an item on the tab to always keep it, on all your characters.
+- Apply again after changing a rule: Auto-plan removes its own marks that no longer fit. It never changes
+  a mark you made. Unmark one of its marks yourself, and it leaves that item alone.
+- Fully hands-off: turn on *Auto-plan my bags when I open a vendor*.
+
 ## Disenchanting
 
 Set per character in the settings: *All items* (the default for characters that know Enchanting),
@@ -82,7 +99,8 @@ disenchants for you.
    `/bplan mailto Name`. On WoW Forever, type the full name: first name and surname, with the space
    (`/bplan mailto Vystery Smith`). On Retail, use Name-Realm for a connected realm. It is saved per realm, for all your characters there.
 2. Mark items with the disenchant key. With *Tradable items only*, the advice tells you which items are
-   worth more disenchanted, and only items you can mail (not soulbound) can be marked.
+   worth more disenchanted, and only items you can mail (not soulbound) can be marked. Soulbound items are
+   advised for the vendor (*Best: Vendor (soulbound)*): this character can't disenchant or mail them.
 3. At a mailbox, open the **Send Mail** tab and click the button below the mail window (or the button on the
    Disenchanting tab, or `/bplan mail`). Every marked item goes out, up to 12 per mail, and its mark is removed.
 4. When your disenchanter takes the items out of the mail, they are marked for disenchanting there by
