@@ -127,9 +127,20 @@ function ns.DecorateItemTooltip(tooltip, link, guid)
     if AddDisenchantInfo(tooltip, ns.db, link, link, 1, quality) then tooltip:Show() end
 end
 
-local function AddMarkedLine(tooltip, line, key, hasKey)
+local function AddMarkedLine(tooltip, line, key, hasKey, auto)
     tooltip:AddLine(line)
-    if hasKey then tooltip:AddLine("Press " .. KeyText(key) .. " to unmark", HINT_GRAY, HINT_GRAY, HINT_GRAY) end
+    if auto then
+        -- Planner.lua's mark: unmarking it keeps the item out of the plan (char.planSkip).
+        tooltip:AddLine("Planned by Auto-plan" .. (hasKey and (": press " .. KeyText(key) .. " to unmark and keep it") or ""),
+            HINT_GRAY, HINT_GRAY, HINT_GRAY)
+    elseif hasKey then
+        tooltip:AddLine("Press " .. KeyText(key) .. " to unmark", HINT_GRAY, HINT_GRAY, HINT_GRAY)
+    end
+end
+
+local function IsAuto(set, guid)
+    local mark = set.marks and set.marks[guid]
+    return mark ~= nil and mark.auto == true
 end
 
 -- The hint line, from the keys that apply to the hovered item (reused tables: no garbage per refresh).
@@ -162,7 +173,7 @@ function ns.DecorateTooltip(tooltip, guid, bag, slot)
     local added = false
 
     if VP:IsMarked(guid) then
-        AddMarkedLine(tooltip, MARKED_LINE, key, hasKey)
+        AddMarkedLine(tooltip, MARKED_LINE, key, hasKey, IsAuto(SellMarks, guid))
         added = true
     elseif BankMarks:IsMarked(guid) then
         AddMarkedLine(tooltip, BANK_MARKED_LINE, bankKey, hasBankKey)
@@ -171,7 +182,7 @@ function ns.DecorateTooltip(tooltip, guid, bag, slot)
         -- A character that can't disenchant mails it to its disenchanter (Mailer.lua): say to whom.
         local to = not ns.KnowsDisenchant() and ns.GetDisenchanter()
         AddMarkedLine(tooltip, to and (DE_MARKED_LINE:gsub(" %(BagPlanner%)", ": mail to " .. to .. " (BagPlanner)"))
-            or DE_MARKED_LINE, deKey, hasDEKey)
+            or DE_MARKED_LINE, deKey, hasDEKey, IsAuto(DisenchantMarks, guid))
         added = true
     elseif db.showHint then
         local n = 0
@@ -195,6 +206,15 @@ function ns.DecorateTooltip(tooltip, guid, bag, slot)
 
     if deItem and (db.showAdvice or db.showBreakdown) then
         if AddDisenchantInfo(tooltip, db, guid, info.hyperlink, info.stackCount, info.quality) then added = true end
+    elseif info and db.showAdvice and ns.IsTradableOnly() then
+        -- "Tradable items only" and this one is soulbound (else it would be a deItem): this character
+        -- can't disenchant it or mail it to the enchanter, so a vendor is its place (ns.GetBagAdvice).
+        local best, _, vendor = ns.GetBagAdvice(bag, slot, info.hyperlink, info.stackCount, info.quality)
+        if best == "vendor" then
+            tooltip:AddDoubleLine("Best: |cffffd200Vendor|r", CoinText(vendor) .. "  |cff999999(soulbound)|r",
+                1, 1, 1, 1, 1, 1)
+            added = true
+        end
     end
     if added then tooltip:Show() end
 end

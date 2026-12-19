@@ -20,7 +20,9 @@ ListWindow.lua
 SellList.lua
 DisenchantList.lua
 BankList.lua
+PlanList.lua
 Mailer.lua
+Planner.lua
 Minimap.lua
 ChangelogData.lua
 Changelog.lua
