@@ -303,7 +303,7 @@ local function BuildSettings()
     if hasPages then
         layout:AddInitializer(Settings.CreateElementInitializer("BagPlannerTextRowTemplate",
             { text = "Keybinds and options for each plan are on their own pages: expand BagPlanner in the "
-                .. "list on the left (Vendoring, Disenchanting, Banking)." }))
+                .. "list on the left (Vendoring, Disenchanting, Banking, Auto-plan)." }))
     end
 
     Settings.CreateCheckbox(category,
@@ -321,7 +321,8 @@ local function BuildSettings()
 
     layout:AddInitializer(CreateSettingsButtonInitializer("BagPlanner window", "Open window",
         function() if ns.ToggleListWindow then ns.ToggleListWindow() end end,
-        "Open the list window: every marked item, with a tab per plan (Vendoring, Disenchanting, Banking). "
+        "Open the list window: every marked item, with a tab per plan (Vendoring, Disenchanting, Banking), "
+        .. "and the Auto-plan tab. "
         .. "Also: left-click the minimap button or type /bplan.", true))
 
     layout:AddInitializer(CreateSettingsButtonInitializer("Unmark all items", "Unmark all",
@@ -380,7 +381,8 @@ local function BuildSettings()
         .. "vendor-or-disenchant advice and the disenchant breakdown on tooltips.\n\n"
         .. "All items: every disenchantable item.\n"
         .. "Tradable items only: only items this character can mail (not soulbound). For characters that "
-        .. "mail their disenchanting to your enchanter: the advice shows what is worth sending.\n"
+        .. "mail their disenchanting to your enchanter: the advice shows what is worth sending. Soulbound "
+        .. "items (this character can't disenchant or mail them) are advised for the vendor.\n"
         .. "Off: none of it.\n\n"
         .. "Saved per character. Default: All items for characters that know Enchanting, Tradable items only "
         .. "for the others.")
@@ -450,6 +452,59 @@ local function BuildSettings()
         function() if ns.ToggleBankList then ns.ToggleBankList() end end,
         "Open the list window on its Banking tab: every item marked for the bank. Its button deposits them "
         .. "while your bank is open. Also: Alt-click the minimap button or type /bplan bank.", true))
+
+    -- Auto-plan page ---------------------------------------------------------
+    -- Drawn from ns.PLAN_RULES (Planner.lua), like the Auto-plan tab's Rules view: a rule added there
+    -- shows up in both places.
+    local planPage, planLayout = Page("Auto-plan")
+
+    planLayout:AddInitializer(CreateSettingsButtonInitializer("Auto-plan (window tab)", "Open Auto-plan",
+        function() if ns.TogglePlanList then ns.TogglePlanList() end end,
+        "Open the list window on its Auto-plan tab: what these rules do with the items in your bags, and "
+        .. "the button that applies it (marks them for sale or for disenchanting). Also: /bplan plan.", true))
+
+    local CreatePlanDropdown = Settings.CreateDropdown or Settings.CreateDropDown
+    local planInits = {}
+    for _, rule in ipairs(ns.PLAN_RULES) do
+        local init
+        if rule.section then
+            planLayout:AddInitializer(CreateSettingsListSectionHeaderInitializer(rule.section))
+        elseif rule.type == "bool" then
+            init = Settings.CreateCheckbox(planPage,
+                Proxy(planPage, rule.key, Settings.VarType.Boolean, rule.label, ns.OnPlanRulesChanged), rule.tooltip)
+        elseif rule.type == "quality" and CreatePlanDropdown then
+            init = CreatePlanDropdown(planPage,
+                Proxy(planPage, rule.key, Settings.VarType.Number, rule.label, ns.OnPlanRulesChanged),
+                function()
+                    local container = Settings.CreateControlTextContainer()
+                    for q = ns.PLAN_QUALITY_MIN, ns.PLAN_QUALITY_MAX do container:Add(q, ns.PlanQualityText(q)) end
+                    return container:GetData()
+                end, rule.tooltip)
+        elseif rule.type == "percent" and Settings.CreateSlider and Settings.CreateSliderOptions then
+            local options = Settings.CreateSliderOptions(rule.min, rule.max, rule.step)
+            if options.SetLabelFormatter and MinimalSliderWithSteppersMixin and MinimalSliderWithSteppersMixin.Label then
+                options:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, function(value)
+                    return ("%d%%"):format(value)
+                end)
+            end
+            init = Settings.CreateSlider(planPage,
+                Proxy(planPage, rule.key, Settings.VarType.Number, rule.label, ns.OnPlanRulesChanged),
+                options, rule.tooltip)
+        end
+        if init then
+            planInits[rule.key] = init
+            local parent = rule.parent and planInits[rule.parent]
+            if parent and init.SetParentInitializer then
+                local parentKey = rule.parent
+                init:SetParentInitializer(parent, function() return ns.db[parentKey] end)
+            end
+        end
+    end
+
+    planLayout:AddInitializer(CreateSettingsButtonInitializer("Auto-plan keep list", "Empty keep list",
+        function() StaticPopup_Show("BAGPLANNER_CLEAR_KEEPLIST") end,
+        "Items you chose to always keep (right-click an item on the Auto-plan tab). Emptying the list lets "
+        .. "Auto-plan plan them again. Your hearthstone and profession tools stay kept.", true))
 
     -- Main page: Updates ----------------------------------------------------
     layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Updates"))

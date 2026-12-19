@@ -32,6 +32,26 @@ ns.DEFAULTS = {
     showHint = false,   -- "press <key> to mark" line on unmarked bag tooltips
     showAdvice = true,  -- "Best: vendor / disenchant" line on disenchantable bag items (needs Auctionator)
     showBreakdown = true, -- what a disenchantable bag item disenchants into, with chances and values
+    -- Auto-plan (Planner.lua: the rules; PlanList.lua: the window tab). Account-wide rules.
+    planJunk = true,                 -- grey items: sell
+    planGear = true,                 -- weapons / armor: vendor or disenchant, whichever earns more
+    planGearMaxQuality = 3,          -- ...up to Rare
+    planMaterials = true,            -- trade goods, reagents, gems: sell when the AH pays too little
+    planMaterialsMaxQuality = 2,     -- ...up to Uncommon
+    planConsumables = false,         -- food, potions...
+    planConsumablesOutleveled = true, -- ...only ones 10+ levels below you
+    planRecipes = false,             -- recipes...
+    planRecipesKnownOnly = true,     -- ...only ones you already know
+    planOther = true,                -- everything else that isn't always kept: sell when the AH pays too little
+    planOtherMaxQuality = 1,         -- ...up to Common
+    planKeepSets = true,             -- keep items in an equipment set
+    planKeepUpgrades = true,         -- keep gear you can wear with a higher item level than yours
+    planCheckAH = true,              -- keep items the AH pays at least planAHPercent % of the vendor price for
+    planAHPercent = 200,
+    planSellNoPrice = false,         -- materials / other items without an auction price: sell (else keep)
+    planOnVendor = false,            -- plan the bags by themselves when a vendor opens (then sell)
+    -- Item types always kept (true) or, for a built-in one (hearthstone, tools), not kept (false).
+    planKeepList = {},
     -- Mailing disenchanting to an enchanter (Mailer.lua). Per realm: [realm] = the full name
     -- ("First Surname" on WoW Forever, "Name" or "Name-Realm" on Retail).
     deMailTo = {},
@@ -41,7 +61,7 @@ ns.DEFAULTS = {
     showMinimap = true, -- minimap button (left-click: list window, right-click: settings)
     minimapAngle = 225, -- degrees around the minimap
     listWindow = {},    -- list window: point, relPoint, x, y, height
-    listTab = "sell",   -- list window tab last shown: "sell", "disenchant" or "bank"
+    listTab = "sell",   -- list window tab last shown: "sell", "disenchant", "bank" or "plan"
     showWhatsNew = false,   -- opt-in: open the What's new window once after an update (else a chat line)
     changelogWindow = {},   -- What's new window: point, relPoint, x, y, height
     -- lastSeenVersion (no default): the addon version the player last logged in with
@@ -51,6 +71,9 @@ ns.CHAR_DEFAULTS = {
     marks = {},     -- marked for sale:          [itemGUID] = { itemID, link, count, markedAt }
     deMarks = {},   -- marked for disenchanting: same shape
     bankMarks = {}, -- marked for the bank:      same shape. An item is in at most one of the three.
+    -- A mark made by Auto-plan has auto = true in its entry (Planner.lua owns those: it adds and removes
+    -- them; marks you make yourself are never touched by it).
+    planSkip = {},  -- [itemGUID] = time: you removed Auto-plan's mark from it, so it is not planned again
     -- disenchant (no default): nil = follow the profession ("all" if this character knows Disenchant,
     -- else "tradable"), or the player's own choice "all" / "tradable" / "off" (Disenchant.lua; older
     -- saved data: true / false).
@@ -195,7 +218,8 @@ function MarkSet:IndexInBags()
 end
 
 -- Marks the item in bag/slot (and unmarks it in every other set). Returns true, or false + reason.
-function MarkSet:Mark(bag, slot)
+-- auto: the mark is Auto-plan's (Planner.lua), not the player's.
+function MarkSet:Mark(bag, slot, auto)
     if not self.marks then return false, "not loaded yet" end
     local guid = GetGUID(bag, slot)
     if not guid then return false, "could not identify that item" end
@@ -214,6 +238,7 @@ function MarkSet:Mark(bag, slot)
         link = info.hyperlink,
         count = info.stackCount or 1,
         markedAt = time(),
+        auto = auto or nil,
     }
     ns.FireMarksChanged()
     return true
@@ -229,6 +254,14 @@ function MarkSet:Unmark(guid)
     return false
 end
 
+-- The player removes a mark (key, list window). Removing one of Auto-plan's marks tells it to leave
+-- that item alone from now on.
+function MarkSet:UnmarkByUser(guid)
+    local mark = self.marks and guid and self.marks[guid]
+    if mark and mark.auto and ns.char then ns.char.planSkip[guid] = time() end
+    return self:Unmark(guid)
+end
+
 function MarkSet:UnmarkAll()
     if not self.marks then return end
     wipe(self.marks)
@@ -241,7 +274,7 @@ function MarkSet:Toggle(bag, slot)
     local guid = GetGUID(bag, slot)
     if not guid then return nil, "could not identify that item" end
     if self:IsMarked(guid) then
-        self:Unmark(guid)
+        self:UnmarkByUser(guid)
         return false
     end
     local ok, reason = self:Mark(bag, slot)
@@ -468,6 +501,8 @@ ns.RegisterEvent("ADDON_LOADED", function(_, name)
     -- One-time: move pre-release installs off the old default (ALT-J) and off mouse buttons, which
     -- cannot work over bag slots.
     BagPlannerDB.deListWindow = nil -- the disenchant list became a tab of the list window
+    -- Dev builds only (never released): the apply-advice button that became Auto-plan.
+    BagPlannerDB.autoPlanButton, BagPlannerDB.autoPlanSkipAH, BagPlannerDB.autoPlanAHPercent = nil, nil, nil
     if not BagPlannerDB.keyMigrated then
         local key = BagPlannerDB.keybind
         if key == "ALT-J" or (key and key:find("BUTTON%d")) then BagPlannerDB.keybind = ns.DEFAULTS.keybind end
@@ -525,6 +560,10 @@ function ns.RunCommand(msg)
         if ns.Depositor then ns.Depositor:Start(true) end
     elseif cmd == "mail" then
         if ns.Mailer then ns.Mailer:Start() end
+    elseif cmd == "plan" or cmd == "autoplan" then
+        if ns.TogglePlanList then ns.TogglePlanList() end
+    elseif cmd == "plan apply" or cmd == "apply" then
+        if ns.Plan then ns.Plan.Apply() end
     elseif cmd == "prune" or cmd == "prune force" then
         if not ns.bankOpen and cmd ~= "prune force" then
             ns.Print("Open your bank first so marks on banked items are kept, or use '/bplan prune force'.")
@@ -537,7 +576,7 @@ function ns.RunCommand(msg)
         VP:ClearAll()
         ns.Print("All marks cleared.")
     else
-        ns.Print("Commands: /bplan [window] | settings | vendor | disenchant | bank | changelog | sell | deposit | mail | mailto Name | prune | clear")
+        ns.Print("Commands: /bplan [window] | settings | vendor | disenchant | bank | changelog | plan | plan apply | sell | deposit | mail | mailto Name | prune | clear")
         ns.Print(("Running on WoW %s (interface %d)."):format(ns.Compat.flavor, ns.Compat.interface))
     end
 end

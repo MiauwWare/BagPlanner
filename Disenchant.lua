@@ -156,6 +156,7 @@ local function TooltipHasLine(bag, slot, text)
     end
     return false
 end
+ns.TooltipHasBagLine = TooltipHasLine -- Planner.lua: "Already known" on recipes
 
 -- Full check when an item is marked (the validate function of ns.DisenchantMarks): the quick
 -- check plus the item tooltip's own "Cannot be disenchanted" line. Returns true, or false + reason.
@@ -203,6 +204,23 @@ function ns.GetDisenchantValue(link)
     local ok, value = pcall(api.GetDisenchantPriceByItemLink, CALLER, link)
     if ok and type(value) == "number" and value > 0 then return floor(value) end
     return nil
+end
+
+-- Copper ONE of this item fetched at its latest Auctionator scan, or nil when unknown. By link first
+-- (gear can differ per item level), then by item ID.
+function ns.GetAuctionPrice(link, itemID)
+    local api = PriceAPI()
+    if not api then return nil end
+    local price
+    if link and api.GetAuctionPriceByItemLink then
+        local ok, value = pcall(api.GetAuctionPriceByItemLink, CALLER, link)
+        if ok and type(value) == "number" and value > 0 then price = value end
+    end
+    if not price and itemID and api.GetAuctionPriceByItemID then
+        local ok, value = pcall(api.GetAuctionPriceByItemID, CALLER, itemID)
+        if ok and type(value) == "number" and value > 0 then price = value end
+    end
+    return price and floor(price) or nil
 end
 
 ---------------------------------------------------------------------------
@@ -319,4 +337,21 @@ function ns.GetAdvice(link, count, quality)
     local vendor = ns.GetSellPrice(link) * count
     de = de * count
     return de > vendor and "disenchant" or "vendor", de, vendor
+end
+
+-- The advice for an item in the bags, as this character sees it. Like ns.GetAdvice, plus: with
+-- "tradable items only", an item this character can't mail (soulbound) is not disenchanted here and
+-- can't go to the enchanter, so a vendor is where it goes ("vendor", no disenchant value), unless it
+-- has no vendor value. Fourth return: bound = it can't be mailed, so it can't be auctioned either.
+-- The caller has checked that disenchant planning is on.
+function ns.GetBagAdvice(bag, slot, link, count, quality)
+    if not ns.IsDisenchantableLink(link, quality) then return nil end
+    local bound = not ns.IsBagItemMailable(bag, slot, link)
+    if bound and ns.IsTradableOnly() then
+        local vendor = ns.GetSellPrice(link) * (count or 1)
+        if vendor <= 0 then return nil end
+        return "vendor", nil, vendor, true
+    end
+    local best, de, vendor = ns.GetAdvice(link, count, quality)
+    return best, de, vendor, bound
 end

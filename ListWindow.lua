@@ -1,6 +1,7 @@
 -- BagPlanner: the list window
 -- One window, one tab per mark set (Vendoring / Disenchanting / Banking, added by SellList.lua,
--- DisenchantList.lua and BankList.lua). Each tab lists the items of its set:
+-- DisenchantList.lua and BankList.lua), plus Auto-plan (PlanList.lua), which lists entries of its own.
+-- A mark set tab lists the items of its set:
 --   4x [Item]           31g 20s 10c
 --   ------------------------------
 --   Total               32g 40s 20c
@@ -11,7 +12,11 @@
 -- Tab spec fields (* = required), for ns.ListWindow:AddTab(spec):
 --   key*           "sell" / "disenchant" / "bank": ns.db.listTab, ns.ListWindow:Open(key)
 --   label*         tab text (the mark count is added), icon (texture shown before it)
---   set*           the mark set listed (ns.SellMarks / ns.DisenchantMarks / ns.BankMarks)
+--   set*           the mark set listed (ns.SellMarks / ns.DisenchantMarks / ns.BankMarks); or instead:
+--   collect(out)   fills out with the tab's own entries, in display order, and returns their total.
+--                  Item entries as below, plus note (grey text in place of the value); header rows:
+--                  { header = true, text, value or note, tooltip (text) }.
+--   count()        the number on the tab, or nil for none (default: the set's mark count)
 --   valueOf        function(entry) -> copper, or nil = unknown (shown as "?", not in the total).
 --                  entry has guid, link, itemID, count, bag, slot, inBags.
 --                  Without valueOf the rows show no value, and the total line shows totalText.
@@ -25,6 +30,9 @@
 --   onEntries(frame, entries, total)    after collecting, before the rows are drawn
 --   decorateRow(row, entry)             after a row is drawn (row:SetMarker(true) = gold bar)
 --   tooltipLines(entry, tooltip)        extra lines on an item's tooltip
+--   onRightClick(entry)                 right-click on an item (default: unmark it, by the player)
+--   onHeaderClick(entry)                left-click on a header row
+--   coversList()   true = the tab shows its own widgets in place of the list (scroll area hidden)
 --
 -- Combat: once a secure tab has built its widgets the window holds a protected frame, and may then
 -- only be shown / hidden out of combat. It closes when combat starts and reopens afterwards; opening
@@ -94,6 +102,7 @@ end
 -- Fills `out` with one entry per mark of the tab's set. Returns the value of the marked items in the bags.
 local function CollectEntries(spec, out)
     wipe(out)
+    if spec.collect then return ns.char and spec.collect(out) or 0 end
     local set = spec.set
     if not (ns.char and set:HasMarks()) then return 0 end
     local index = set:IndexInBags()
@@ -150,6 +159,16 @@ local function ItemOnEnter(self)
     if not (e and current) then return end
     self:GetParent().Highlight:Show()
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    if e.header then
+        if not e.tooltip then
+            GameTooltip:Hide()
+            return
+        end
+        GameTooltip:AddLine(e.text, 1, 0.82, 0)
+        GameTooltip:AddLine(e.tooltip, 1, 1, 1, true)
+        GameTooltip:Show()
+        return
+    end
     -- A bag item tooltip also enables the mark keybinds (Hover.lua): press one here to unmark.
     if e.bag and ns.GetGUID(e.bag, e.slot) == e.guid then
         GameTooltip:SetBagItem(e.bag, e.slot)
@@ -170,8 +189,14 @@ end
 local function ItemOnClick(self, mouseButton)
     local e = self.entry
     if not (e and current) then return end
-    if mouseButton == "RightButton" then
-        current.set:Unmark(e.guid) -- the list refreshes itself (OnMarksChanged)
+    if e.header then
+        if mouseButton == "LeftButton" and current.onHeaderClick then current.onHeaderClick(e) end
+    elseif mouseButton == "RightButton" then
+        if current.onRightClick then
+            current.onRightClick(e)
+        else
+            current.set:UnmarkByUser(e.guid) -- the list refreshes itself (OnMarksChanged)
+        end
     elseif e.link and HandleModifiedItemClick then
         HandleModifiedItemClick(e.link)
     end
@@ -248,11 +273,45 @@ local function GetRow(i)
     return row
 end
 
+local function SetHeaderRow(row, e)
+    row.Count:SetText("")
+    row.Money:SetText(e.value and Money(e.value) or e.note or "")
+    row.Money:SetTextColor(1, 0.82, 0)
+    row.Money:SetAlpha(1)
+    SetMarker(row, false)
+    row.Item.Icon:Hide()
+    row.Item.Text:ClearAllPoints()
+    row.Item.Text:SetPoint("LEFT")
+    row.Item.Text:SetPoint("RIGHT")
+    row.Item.Text:SetAlpha(1)
+    row.Item.Text:SetText(e.text)
+    row.Item.entry = e
+    local room = ContentWidth() - 10 - row.Money:GetStringWidth()
+    row.Item:ClearAllPoints()
+    row.Item:SetPoint("LEFT", row, "LEFT", 4, 0)
+    row.Item:SetWidth(max(10, min(row.Item.Text:GetStringWidth() + 2, room)))
+    row:Show()
+end
+
 local function SetRow(row, e)
+    if e.header then return SetHeaderRow(row, e) end
+    if row.Item.Icon:IsShown() == false then -- was a header row: back to the item layout
+        row.Item.Icon:Show()
+        row.Item.Text:ClearAllPoints()
+        row.Item.Text:SetPoint("LEFT", row.Item.Icon, "RIGHT", 5, 0)
+        row.Item.Text:SetPoint("RIGHT")
+        row.Item:ClearAllPoints()
+        row.Item:SetPoint("LEFT", row.Count, "RIGHT", 6, 0)
+    end
     local dim = not e.inBags
     row.Count:SetText(e.count .. "x")
-    row.Money:SetText(e.value and Money(e.value) or (current.valueOf and UNKNOWN_VALUE or ""))
-    row.Money:SetTextColor(1, 1, 1)
+    if e.note then
+        row.Money:SetText(e.note)
+        row.Money:SetTextColor(0.6, 0.6, 0.6)
+    else
+        row.Money:SetText(e.value and Money(e.value) or ((current.valueOf or current.collect) and UNKNOWN_VALUE or ""))
+        row.Money:SetTextColor(1, 1, 1)
+    end
     SetMarker(row, false)
     local alpha = dim and 0.45 or 1
     row.Count:SetAlpha(alpha)
@@ -354,7 +413,9 @@ local function UpdateTabs()
             end
             prev = tab
             local icon = spec.icon and ("|T" .. spec.icon .. ":14:14:0:0:64:64:5:59:5:59|t ") or ""
-            Compat.SetTabText(tab, ("%s%s (%d)"):format(icon, spec.label, spec.set:Count()))
+            local count
+            if spec.count then count = spec.count() else count = spec.set:Count() end
+            Compat.SetTabText(tab, icon .. spec.label .. (count and (" (" .. count .. ")") or ""))
             Compat.SetTabSelected(tab, spec == current)
             used = used + tab:GetWidth()
         end
@@ -393,8 +454,10 @@ function Refresh()
     end
     frame.Content:SetHeight(max(1, #entries * ROW_H))
 
+    local covered = spec.coversList and spec.coversList()
+    frame.Scroll:SetShown(not covered)
     frame.Empty:SetText(spec.emptyText or "")
-    frame.Empty:SetShown(#entries == 0)
+    frame.Empty:SetShown(#entries == 0 and not covered)
     frame.TotalLabel:SetText(spec.totalLabel or "Total")
     frame.TotalMoney:SetText(spec.totalText and spec.totalText(entries, total) or Money(total))
 
