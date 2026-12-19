@@ -1,6 +1,6 @@
 # BagPlanner
 
-## Unreleased
+## v1.7.0 (2026-12-19)
 
 ### New
 
