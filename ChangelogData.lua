@@ -6,7 +6,7 @@ local _, ns = ...
 -- Newest first. Blocks: { "h", title } | { "li", level, text } | { "p", text }.
 function ns.GetChangelogData()
 	return {
-		{ version = "Unreleased", date = nil, blocks = {
+		{ version = "v1.7.0", date = "2026-12-19", blocks = {
 			{ "h", "New" },
 			{ "li", 1, "|cffffd100Auto-plan: let BagPlanner plan your bags for you.|r The new Auto-plan tab of the BagPlanner window shows what your rules do with every item in your bags: what gets sold, what gets disenchanted, and what is kept, each with the reason. Click |cffffd100Apply|r and the items are marked; your next vendor visit does the rest. Also: |cff8fd3ff/bplan plan|r." },
 			{ "li", 2, "|cffffd100Rules you can set|r (the tab's Rules button, or the new Auto-plan page of the settings): junk, gear (sold or disenchanted, whichever earns more, up to Rare), materials and other items (sold unless the auction house pays at least 200% of the vendor price), consumables and recipes (off by default)." },
