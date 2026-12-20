@@ -45,13 +45,23 @@ ns.DEFAULTS = {
     planOther = true,                -- everything else that isn't always kept: sell when the AH pays too little
     planOtherMaxQuality = 1,         -- ...up to Common
     planKeepSets = true,             -- keep items in an equipment set
-    planKeepUpgrades = true,         -- keep gear you can wear with a higher item level than yours
+    planKeepUpgrades = true,         -- keep gear you can wear with a higher item level than yours (same armor type or heavier)
+    planKeepOpenable = true,         -- keep items you can open (clams, loot bags) and locked boxes
+    planKeepProfMats = true,         -- keep materials a recipe of this character uses (planReagents)
+    planKeepProfMatsAlts = true,     -- ...and those of this player's other characters on this realm
     planCheckAH = true,              -- keep items the AH pays at least planAHPercent % of the vendor price for
-    planAHPercent = 200,
+    planAHPercent = 200,             -- (gear: of the better of vendor and disenchant value)
+    planAHMinProfitGold = 0,         -- ...and that earn at least this much more there (whole stack;
+    planAHMinProfitSilver = 0,       --    0 + 0 = no minimum)
     planSellNoPrice = false,         -- materials / other items without an auction price: sell (else keep)
     planOnVendor = false,            -- plan the bags by themselves when a vendor opens (then sell)
+    planVendorMaxGold = 0,           -- ...only items (stacks) worth up to this much; pricier ones wait
+    planVendorMaxSilver = 0,         --    for Apply (0 + 0 = no limit)
     -- Item types always kept (true) or, for a built-in one (hearthstone, tools), not kept (false).
     planKeepList = {},
+    -- What the professions of each character use, learned from its profession windows (Planner.lua):
+    -- [charKey "Full Name-Realm"] = { [profession name] = { [itemID] = true } }.
+    planReagents = {},
     -- Mailing disenchanting to an enchanter (Mailer.lua). Per realm: [realm] = the full name
     -- ("First Surname" on WoW Forever, "Name" or "Name-Realm" on Retail).
     deMailTo = {},
@@ -73,7 +83,7 @@ ns.CHAR_DEFAULTS = {
     bankMarks = {}, -- marked for the bank:      same shape. An item is in at most one of the three.
     -- A mark made by Auto-plan has auto = true in its entry (Planner.lua owns those: it adds and removes
     -- them; marks you make yourself are never touched by it).
-    planSkip = {},  -- [itemGUID] = time: you removed Auto-plan's mark from it, so it is not planned again
+    planSkip = {},  -- [itemGUID] = time: "keep this one" (or you removed Auto-plan's mark): not planned again
     -- disenchant (no default): nil = follow the profession ("all" if this character knows Disenchant,
     -- else "tradable"), or the player's own choice "all" / "tradable" / "off" (Disenchant.lua; older
     -- saved data: true / false).
@@ -89,6 +99,16 @@ local pairs = pairs
 ---------------------------------------------------------------------------
 -- Utilities
 ---------------------------------------------------------------------------
+
+-- This realm, and this character as "Full Name-Realm": keys of account-wide data per realm / per
+-- character (the full name: see Compat.PlayerFullName).
+function ns.RealmKey()
+    return (GetNormalizedRealmName and GetNormalizedRealmName()) or (GetRealmName and GetRealmName()) or "?"
+end
+
+function ns.CharKey()
+    return (ns.Compat.PlayerFullName() or "?") .. "-" .. ns.RealmKey()
+end
 
 function ns.Print(msg)
     DEFAULT_CHAT_FRAME:AddMessage("|cff33ff99BagPlanner|r: " .. tostring(msg))
@@ -240,6 +260,19 @@ function MarkSet:Mark(bag, slot, auto)
         markedAt = time(),
         auto = auto or nil,
     }
+    ns.FireMarksChanged()
+    return true
+end
+
+-- Puts back a mark entry removed earlier (Planner.lua's Undo), unmarking the item in the other sets.
+-- The caller checked that the item is still in the bags.
+function MarkSet:Restore(guid, entry)
+    if not (self.marks and guid and type(entry) == "table") then return false end
+    for i = 1, #allSets do
+        if allSets[i] ~= self then allSets[i]:Unmark(guid) end
+    end
+    if not self.marks[guid] then self.count = self.count + 1 end
+    self.marks[guid] = entry
     ns.FireMarksChanged()
     return true
 end
@@ -564,6 +597,8 @@ function ns.RunCommand(msg)
         if ns.TogglePlanList then ns.TogglePlanList() end
     elseif cmd == "plan apply" or cmd == "apply" then
         if ns.Plan then ns.Plan.Apply() end
+    elseif cmd == "plan undo" or cmd == "undo" then
+        if ns.Plan then ns.Plan.Undo() end
     elseif cmd == "prune" or cmd == "prune force" then
         if not ns.bankOpen and cmd ~= "prune force" then
             ns.Print("Open your bank first so marks on banked items are kept, or use '/bplan prune force'.")
@@ -576,7 +611,7 @@ function ns.RunCommand(msg)
         VP:ClearAll()
         ns.Print("All marks cleared.")
     else
-        ns.Print("Commands: /bplan [window] | settings | vendor | disenchant | bank | changelog | plan | plan apply | sell | deposit | mail | mailto Name | prune | clear")
+        ns.Print("Commands: /bplan [window] | settings | vendor | disenchant | bank | changelog | plan | plan apply | plan undo | sell | deposit | mail | mailto Name | prune | clear")
         ns.Print(("Running on WoW %s (interface %d)."):format(ns.Compat.flavor, ns.Compat.interface))
     end
 end

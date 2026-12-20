@@ -1,186 +1,147 @@
 # BagPlanner
 
-Plan your vendor trip ahead of time. Hover an item in your bags, press a key, and that exact item
-is sold automatically the next time you open a vendor.
+Plan what happens to the items in your bags before you get to town. Hover an item, press a key, and it is
+sold at your next vendor, put in your bank, or lined up for disenchanting. Or let **Auto-plan** sort your
+whole bags for you in one click.
 
-Bank trips work the same way: mark an item with the bank key, and it goes into your bank the next time
-you open it.
-
-Enchanters can plan their disenchanting the same way: mark items with a second key, see whether
-vendoring or disenchanting earns more, and disenchant everything marked one click at a time. Your other
-characters can mark what is worth disenchanting and mail it all to your enchanter in one click.
-
-Works on **WoW Forever** and **Retail** (same download).
-
-**Formerly VendorPlanner.** Updating keeps your marks and settings: BagPlanner takes them over by itself.
-The small *VendorPlanner (now BagPlanner)* entry in your AddOns list holds the old data for that; leave it
-enabled. The slash command is now `/bplan`.
+Works on **WoW Forever** and **Retail** (same download). Formerly **VendorPlanner**: your marks and settings
+carry over by themselves. Keep the small *VendorPlanner (now BagPlanner)* entry in your AddOns list enabled.
 
 *Made with love by Miauwware.*
 
-## Usage
+## Quick start
 
-1. Open your bags and hover an item.
-2. Press the mark key (default **V**, for Vendor). The tooltip shows *Marked for sale*, and the slot gets a
-   coin icon (default bags and Baganator).
-3. Press the key again on a marked item to unmark it.
-4. Talk to any vendor. Marked items are sold and their marks are removed.
+Open your bags, hover an item and press a key:
 
-## Bank
+| Key | Marks the item… | What happens next |
+|---|---|---|
+| **V** | for sale (coin icon) | Sold when you open any vendor. |
+| **X** | for disenchanting (Disenchant icon) | Disenchanted one per click from the Disenchanting tab, or mailed to your enchanter. |
+| **N** | for the bank (purse icon) | Put in your bank when you open it. |
 
-1. Hover an item in your bags and press the bank key (default **N**). The tooltip shows *Marked for the
-   bank*, and the slot gets a purse icon. Marking an item for the bank removes its mark for sale or for
-   disenchanting, and the other way around.
-2. Open your bank. Every marked item in your bags is put in, and its mark is removed. Items you mark while
-   the bank is open go in right away.
-3. The **Banking** tab of the BagPlanner window (Alt-click the minimap button, or `/bplan bank`) lists
-   everything marked for the bank. Its **Deposit** button (or `/bplan deposit` at the bank) puts them in by
-   hand, for when auto-deposit is off in the settings.
+Press the key again to unmark. An item has one mark at a time, and its tooltip shows which one. The keys only
+work while you hover a bag item outside combat; the rest of the time they do what they normally do.
 
-- Items go into your character's own bank (on Retail: not the warband bank). A stack is put onto a
-  matching stack in your bank where it fits, otherwise into an empty slot.
-- If your bank is full, the items stay in your bags, still marked, and you get a chat note.
-- Only items you carry can be marked for the bank.
-- The bank key is N rather than B, because B opens and closes your bags.
+## The BagPlanner window
+
+Type `/bplan` or left-click the minimap button. It has a tab for each plan:
+
+- **Vendoring:** everything marked for sale and what it is worth.
+- **Disenchanting:** marked items, with the **Disenchant next** button (more below).
+- **Banking:** items marked for the bank, with a **Deposit** button.
+- **Auto-plan:** let BagPlanner plan your bags (more below).
+
+Right-click a row to unmark it. Minimap button: right-click for settings, Ctrl-click for Disenchanting,
+Alt-click for Banking, Shift-click for what's new, drag to move it.
 
 ## Auto-plan
 
-Let BagPlanner plan your bags for you. Open the **Auto-plan** tab of the BagPlanner window (`/bplan plan`):
-it lists every item in your bags under *Sell*, *Disenchant* or *Kept*, each with the reason. Click **Apply**
-and the planned items are marked; your next vendor visit sells them.
+Open the **Auto-plan** tab (`/bplan plan`). It shows every item in your bags under **Sell**, **Disenchant**
+or **Kept**, each with the reason (hover an item for the details). Untick anything you want to keep this
+time, then click **Apply** to mark the rest; your next vendor visit does the rest. Changed your mind? **Undo**
+takes the last Apply back. Every group folds with its +/- button.
 
-- **Rules** (the tab's Rules button, or the *Auto-plan* page of the settings): junk, gear (sold or
-  disenchanted, whichever earns more, up to Rare), materials and other items (sold unless the auction house
-  pays at least 200% of the vendor price, from Auctionator's latest scan), consumables and recipes (off by
-  default).
-- **Always kept:** items you marked yourself, items in an equipment set, possible upgrades, quest items,
-  keys, bags, mounts, pets, toys, your hearthstone and profession tools, and your **keep list**:
-  right-click an item on the tab to always keep it, on all your characters.
-- Apply again after changing a rule: Auto-plan removes its own marks that no longer fit. It never changes
-  a mark you made. Unmark one of its marks yourself, and it leaves that item alone.
-- Fully hands-off: turn on *Auto-plan my bags when I open a vendor*.
+**What it plans by default:**
+- Junk (grey items).
+- Gear up to Rare: sold, or disenchanted if that earns more.
+- Materials (up to Uncommon) and other items (up to Common): sold, unless the auction house pays well for
+  them (see below).
+
+Consumables and recipes are off by default.
+
+**The auction house check:** an item the auction house pays well for is kept, so you can sell it there.
+"Pays well" means two things, both set in the rules, and both count the auction house's 5% cut:
+- **A percentage** (default 200%): the auction price must be at least that much of what the item earns
+  otherwise. That is the vendor price, or for gear, whatever pays more: a vendor or disenchanting.
+- **A minimum profit** (gold and silver, default none): the auction house must also earn at least that much
+  more, for the whole stack. Set it to 50 silver, and a stack that would bring only 20 silver more is sold
+  instead of kept.
+
+Soulbound items can't be auctioned, so the check never keeps them. Without Auctionator, or before your first
+scan, the tab says so at the top.
+
+**What it always keeps:**
+- Items you marked yourself.
+- Items in an equipment set, and possible upgrades (higher item level, and not lighter armor than you wear
+  in that slot).
+- Items you can still open (clams, bags of loot) and locked boxes.
+- **Materials your professions use.** BagPlanner learns them when you open a profession window: open each of
+  your professions once. Materials your other characters on the realm use are kept too, so you can mail them.
+- Quest items, bags, keys, mounts, pets and toys.
+- Your hearthstone and profession tools.
+
+The *Kept* group lists these by reason: click it, then click a reason to see its items.
+
+**Leaving an item out:** right-click it on the tab.
+- **Skip for now:** just this item, until you log out (the same as unticking it).
+- **Keep this one:** just this item (this stack), on this character, until you plan it again.
+- **Always keep:** every copy, on all your characters (your keep list).
+
+Change the rules with the tab's **Rules** button or on the *Auto-plan* settings page. Apply again after a
+change: Auto-plan removes its own marks that no longer fit (listed under *No longer planned*), but never a
+mark you made. If you unmark one of its marks, it keeps that item. For fully hands-off selling, turn on
+*Auto-plan my bags when I open a vendor*; a limit there makes pricier items wait for you.
 
 ## Disenchanting
 
-Set per character in the settings: *All items* (the default for characters that know Enchanting),
-*Tradable items only* (the default for your other characters: only items they can mail, see below) or *Off*.
+- **Tooltips:** a disenchantable item shows what it breaks into (materials, amounts, chances) and a line
+  saying whether vendoring or disenchanting earns more.
+- **Disenchanting:** mark items with **X**, open the Disenchanting tab and click **Disenchant next**. Each
+  click disenchants the item with the gold bar; hover the button to see which item is next. Only marked items
+  are ever disenchanted. An item your skill can't handle is skipped with a chat note.
+- **Characters without Enchanting:** set your enchanter once (*Disenchanting* settings page, or
+  `/bplan mailto Name`). At a mailbox, open **Send Mail** and click the button below the mail window: every
+  marked item is mailed, and is marked for disenchanting again when your enchanter takes it out of the mail. These characters can only mark
+  items they can mail; soulbound items are advised for the vendor instead.
+- **Combat:** once you have used the Disenchant button, the BagPlanner window closes during combat and
+  comes back afterwards (casting from it is a protected action).
 
-1. Hover a weapon or armor piece (green, blue or purple) in your bags and press the disenchant key
-   (default **X**). The tooltip shows *Marked for disenchanting*, and the slot gets the Disenchant icon.
-   Marking an item for disenchanting removes its mark for sale, and the other way around.
-2. Open the **Disenchanting** tab of the BagPlanner window: Ctrl-click the minimap button, or type
-   `/bplan disenchant`.
-3. Click **Disenchant next**: the item with the gold bar is disenchanted. Click again for the next one.
-   Hover the button to see exactly which item is next.
+On WoW Forever, type the full name with the space: `/bplan mailto Vystery Smith`.
 
-**What does it disenchant into?** The tooltip of a disenchantable item in your bags lists each material it
-can give, how many (*2-5x*), the chance of getting it (*75%*) and what it adds to the value on average, then
-the *Expected disenchant value*.
+## Good to know
 
-**Vendor or disenchant?** Below that, a line says which earns more: *Best: Disenchant (vendor 35s)*. On the
-Disenchanting tab, a value shown in orange means a vendor pays more for that item. Disenchant values are [Auctionator](https://www.curseforge.com/wow/addons/auctionator)'s
-estimate from its latest auction house scan; without Auctionator, or before your first scan, there is no
-advice and the list shows `?`.
-
-- Only items you marked are ever disenchanted, one per click. The button checks the item again right
-  before each cast.
-- An item that can't be disenchanted, or needs a higher Enchanting skill, is skipped with a chat note. It stays
-  marked; reopen the tab to try it again, or right-click it to remove it.
-- Once you have used the Disenchanting tab, the BagPlanner window can't stay open in combat (casting from
-  it is a protected action). It closes when combat starts and comes back afterwards.
-- The disenchant key is X rather than D, because D is a movement key.
-
-### Mailing to your enchanter
-
-On a character that can't disenchant, the items you mark for disenchanting are mailed to the character that
-disenchants for you.
-
-1. Set your disenchanter once: type the name on the *Disenchanting* page of the settings, or
-   `/bplan mailto Name`. On WoW Forever, type the full name: first name and surname, with the space
-   (`/bplan mailto Vystery Smith`). On Retail, use Name-Realm for a connected realm. It is saved per realm, for all your characters there.
-2. Mark items with the disenchant key. With *Tradable items only*, the advice tells you which items are
-   worth more disenchanted, and only items you can mail (not soulbound) can be marked. Soulbound items are
-   advised for the vendor (*Best: Vendor (soulbound)*): this character can't disenchant or mail them.
-3. At a mailbox, open the **Send Mail** tab and click the button below the mail window (or the button on the
-   Disenchanting tab, or `/bplan mail`). Every marked item goes out, up to 12 per mail, and its mark is removed.
-4. When your disenchanter takes the items out of the mail, they are marked for disenchanting there by
-   themselves. Open the Disenchanting tab and click away.
-
-The mail form must be empty (no attachments or money of your own) when you click; postage is paid as usual.
-
-## Behavior
-
-- **Only the item you marked is sold.** If you have two identical swords and mark one, only that one
-  is sold.
-- **A stack counts as one item.** You can split 20 cloth into 10 + 10 and mark one stack. Only that stack is sold.
-  - If you stack more items *onto* a marked stack, the whole stack is sold.
-  - If you drag a marked stack *onto* an unmarked stack, the mark disappears with the merged stack.
-    Use `/bplan prune` to clean up marks like that.
-- **Marks survive** `/reload`, logging out and restarting the game. They are stored per character.
-- **One time only.** After a marked item is sold, it is forgotten. Buying it back or getting another
-  copy will not sell it again.
-- Items in your bank stay marked and are sold once they are back in your bags at a vendor.
-- Items with no vendor value can't be marked.
-- Items you can still trade with your group (loot trade timer) are sold only after you say so: BagPlanner
-  asks with a popup for each one (**Sell** or **Keep**; a kept item stays marked). Turn on *Sell tradeable
-  items without asking* to skip the popup.
-- Items you can still return for a refund are not sold automatically. They stay marked and are sold once the
-  refund timer runs out, or you can sell them by hand.
-- On Retail, items in your reagent bag are sold too, and marks on items in your warband bank are kept.
-- The key only does something while you hover a bag item, and not in combat. The rest of the time it
-  keeps whatever it normally does.
-- It is lightweight: nothing runs in the background, and when nothing is marked it does no bag work at all.
+- **Auctionator** (optional) supplies the prices. Without it, or before your first auction house scan, there
+  is no vendor-or-disenchant advice, and Auto-plan keeps the materials and other items it can't price.
+- **Only the exact item you marked counts.** Mark one of two identical swords, and only that one is sold. A
+  stack is one item: split 20 cloth into 10 + 10, mark one, and only that stack is sold.
+- **Marks are saved per character** and survive reloads and restarts. Once an item is sold, banked or
+  disenchanted, its mark is gone: buying it back won't sell it again.
+- **Never sold automatically:** items you can still return for a refund (they stay marked). Items you can
+  still trade with your group ask first in a popup, unless you turn on *Sell tradeable items without asking*.
+- **Bank:** items go into your character's own bank, onto a matching stack where they fit. If the bank is
+  full, they stay marked in your bags.
+- Dragging a marked stack onto another stack loses the mark. `/bplan prune` cleans up marks for items you no
+  longer have.
+- Lightweight: nothing runs in the background.
 
 ## Settings
 
-Esc → Options → AddOns → **BagPlanner**, or type `/bplan settings`. Every option also shows up in the
-Options search box.
+Esc → Options → AddOns → **BagPlanner** (or `/bplan settings`). Expand it to see one page per plan:
+*Vendoring*, *Disenchanting*, *Banking* and *Auto-plan*. Every option shows up in the Options search box.
 
-The settings are split into pages: expand **BagPlanner** in the AddOns list to see them.
-
-- **BagPlanner** (general): keybind hint on unmarked item tooltips, icons on marked items, the minimap
-  button, a button to unmark everything, and what's new after an update.
-- **Vendoring**: the mark-for-sale keybind, auto-sell when a vendor opens, selling tradeable items
-  without asking, and a chat summary after selling.
-- **Disenchanting**: disenchant planning (all items / tradable items only / off, per character), your
-  disenchanter's name (per realm), the mark-for-disenchant keybind, and the vendor-or-disenchant advice
-  and breakdown on tooltips.
-- **Banking**: the mark-for-bank keybind, auto-deposit when the bank opens, and a chat summary after
-  depositing.
-
-To set a keybind, left-click its button, then press a key; Alt / Ctrl / Shift combinations work.
-Right-click the button to unbind it. The three keys must differ. Mouse buttons can't be used, because WoW
-ignores mouse-button bindings while the cursor is over your bags.
-
-In Baganator you can move or hide the icons under its icon-corner settings (the entries are called
-*BagPlanner: marked for sale*, *BagPlanner: marked for disenchanting* and *BagPlanner: marked for the bank*).
+To change a key, click its button and press the new key (Alt / Ctrl / Shift work). Right-click to unbind.
+Mouse buttons can't be used. In Baganator, the icons can be moved under its icon-corner settings.
 
 ## Commands
 
 | Command | Effect |
 |---|---|
-| `/bplan` | Open the BagPlanner window on the tab you used last (or left-click the minimap button) |
-| `/bplan settings` | Open settings |
-| `/bplan vendor` | Open the BagPlanner window on its Vendoring tab |
-| `/bplan disenchant` | Open the BagPlanner window on its Disenchanting tab (or Ctrl-click the minimap button) |
-| `/bplan bank` | Open the BagPlanner window on its Banking tab (or Alt-click the minimap button) |
-| `/bplan changelog` | Show what's new in this and earlier versions (or Shift-click the minimap button) |
-| `/bplan sell` | Sell marked items now (at a vendor). Useful when auto-sell is off. |
-| `/bplan mail` | Mail the items marked for disenchanting to your disenchanter (at a mailbox, Send Mail tab open). |
-| `/bplan mailto Name` | Set your disenchanter on this realm (`/bplan mailto none` clears it). |
-| `/bplan deposit` | Put the items marked for the bank in it now (at the bank). Useful when auto-deposit is off. |
-| `/bplan prune` | Remove marks for items you no longer have. Open your bank first, or use `/bplan prune force`. |
-| `/bplan clear` | Unmark everything (for sale, for disenchanting and for the bank) |
-
-`/bagplanner` works too.
+| `/bplan` | Open the BagPlanner window |
+| `/bplan vendor` · `disenchant` · `bank` · `plan` | Open it on that tab |
+| `/bplan plan apply` | Apply the Auto-plan without opening the window |
+| `/bplan plan undo` | Undo the last Apply |
+| `/bplan settings` | Open the settings |
+| `/bplan sell` · `deposit` · `mail` | Sell, deposit or mail the marked items now (at a vendor, bank or mailbox) |
+| `/bplan mailto Name` | Set your enchanter on this realm (`none` clears it) |
+| `/bplan prune` | Remove marks for items you no longer have (open your bank first, or use `prune force`) |
+| `/bplan clear` | Remove every mark |
+| `/bplan changelog` | What's new |
 
 ## Bugs, feedback and ideas
 
-Found a bug, have feedback, or want a new feature? Open an issue on GitHub:
+[Report a bug](https://github.com/MiauwWare/BagPlanner/issues/new?template=bug_report.yml) ·
+[Request a feature](https://github.com/MiauwWare/BagPlanner/issues/new?template=feature_request.yml) ·
+[Give feedback](https://github.com/MiauwWare/BagPlanner/issues/new?template=feedback.yml)
 
-- [Report a bug](https://github.com/MiauwWare/BagPlanner/issues/new?template=bug_report.yml)
-- [Request a feature](https://github.com/MiauwWare/BagPlanner/issues/new?template=feature_request.yml)
-- [Give feedback](https://github.com/MiauwWare/BagPlanner/issues/new?template=feedback.yml)
-
-Please check the [open issues](https://github.com/MiauwWare/BagPlanner/issues) first. If your idea is
-already there, add a 👍 to it.
+Please check the [open issues](https://github.com/MiauwWare/BagPlanner/issues) first, and add a 👍 if your
+idea is already there.

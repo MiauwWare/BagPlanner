@@ -223,3 +223,259 @@ function Compat.SetTabSelected(tab, selected)
         tab:UnlockHighlight()
     end
 end
+
+---------------------------------------------------------------------------
+-- Events
+---------------------------------------------------------------------------
+
+-- Does this client know the event? Registering an unknown one is an error, and the two clients have
+-- different profession windows (CRAFT_* exists only where Enchanting has its own craft window).
+local probe -- frame for the fallback test, created on first use
+function Compat.IsEventValid(event)
+    if C_EventUtils and C_EventUtils.IsEventValid then
+        return C_EventUtils.IsEventValid(event) and true or false
+    end
+    probe = probe or CreateFrame("Frame")
+    local ok = pcall(probe.RegisterEvent, probe, event)
+    if ok then probe:UnregisterEvent(event) end
+    return ok
+end
+
+---------------------------------------------------------------------------
+-- Context menu
+---------------------------------------------------------------------------
+-- Compat.ShowContextMenu(owner, title, items): a right-click menu at the cursor. items: list of
+-- { text, func, tooltip (optional), checked (optional: a choice among several, true = the current one) }. Blizzard's menu (MenuUtil) where the client has it, else a
+-- small menu of our own (closes on a click elsewhere, Escape, or after a choice).
+
+local function AddMenuTooltip(tooltip, title, text)
+    if GameTooltip_SetTitle and GameTooltip_AddNormalLine then
+        GameTooltip_SetTitle(tooltip, title)
+        GameTooltip_AddNormalLine(tooltip, text, true)
+    else
+        tooltip:SetText(title, 1, 1, 1)
+        tooltip:AddLine(text, 1, 0.82, 0, true)
+    end
+end
+
+local fallbackMenu
+local MENU_NAME = "BagPlannerContextMenu"
+local MENU_ROW_H = 18
+
+local function FallbackMenuButton(menu, i)
+    local b = menu.buttons[i]
+    if b then return b end
+    b = CreateFrame("Button", nil, menu)
+    b:SetHeight(MENU_ROW_H)
+    b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+    b.Text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    b.Text:SetPoint("LEFT", 4, 0)
+    b.Text:SetJustifyH("LEFT")
+    b:SetScript("OnClick", function(self)
+        menu:Hide()
+        if self.item and self.item.func then self.item.func() end
+    end)
+    b:SetScript("OnEnter", function(self)
+        if not (self.item and self.item.tooltip) then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        AddMenuTooltip(GameTooltip, self.item.text, self.item.tooltip)
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    menu.buttons[i] = b
+    return b
+end
+
+local function ShowFallbackMenu(title, items)
+    local menu = fallbackMenu
+    if not menu then
+        menu = CreateFrame("Frame", MENU_NAME, UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+        menu:SetFrameStrata("FULLSCREEN_DIALOG")
+        menu:SetClampedToScreen(true)
+        menu:EnableMouse(true)
+        if menu.SetBackdrop then
+            menu:SetBackdrop({
+                bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+                edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+                tile = true, tileSize = 16, edgeSize = 16,
+                insets = { left = 4, right = 4, top = 4, bottom = 4 },
+            })
+            menu:SetBackdropColor(0.05, 0.05, 0.05, 0.95)
+        end
+        menu.Title = menu:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        menu.Title:SetPoint("TOPLEFT", 10, -9)
+        menu.Title:SetJustifyH("LEFT")
+        menu.buttons = {}
+        -- A click anywhere else closes it (only listened to while it shows).
+        menu:SetScript("OnEvent", function(self)
+            if not self:IsMouseOver() then self:Hide() end
+        end)
+        menu:SetScript("OnShow", function(self)
+            if Compat.IsEventValid("GLOBAL_MOUSE_DOWN") then self:RegisterEvent("GLOBAL_MOUSE_DOWN") end
+        end)
+        menu:SetScript("OnHide", function(self) self:UnregisterAllEvents() end)
+        tinsert(UISpecialFrames, MENU_NAME) -- Escape closes it
+        fallbackMenu = menu
+    end
+    menu:Hide()
+    menu.Title:SetText(title or "")
+    local width = menu.Title:GetStringWidth() + 20
+    local y = -(title and 26 or 8)
+    for i, item in ipairs(items) do
+        local b = FallbackMenuButton(menu, i)
+        b.item = item
+        if item.checked ~= nil then
+            b.Text:SetText((item.checked and "|cffffd100>|r " or "   ") .. item.text)
+        else
+            b.Text:SetText(item.text)
+        end
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", 8, y)
+        b:SetPoint("TOPRIGHT", -8, y)
+        b:Show()
+        width = math.max(width, b.Text:GetStringWidth() + 28)
+        y = y - MENU_ROW_H
+    end
+    for i = #items + 1, #menu.buttons do
+        menu.buttons[i]:Hide()
+        menu.buttons[i].item = nil
+    end
+    menu:SetSize(math.min(width, 420), -y + 8)
+    local x, cy = GetCursorPosition()
+    local scale = UIParent:GetEffectiveScale()
+    menu:ClearAllPoints()
+    menu:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / scale - 4, cy / scale + 4)
+    menu:Show()
+end
+
+function Compat.ShowContextMenu(owner, title, items)
+    if MenuUtil and MenuUtil.CreateContextMenu then
+        MenuUtil.CreateContextMenu(owner, function(_, root)
+            if title then root:CreateTitle(title) end
+            for _, item in ipairs(items) do
+                local button
+                if item.checked ~= nil then
+                    button = root:CreateRadio(item.text, function() return item.checked end, function()
+                        item.func()
+                        return MenuResponse and MenuResponse.Close
+                    end)
+                else
+                    button = root:CreateButton(item.text, function() item.func() end)
+                end
+                if item.tooltip and button and button.SetTooltip then
+                    button:SetTooltip(function(tooltip) AddMenuTooltip(tooltip, item.text, item.tooltip) end)
+                end
+            end
+        end)
+        return
+    end
+    ShowFallbackMenu(title, items)
+end
+
+---------------------------------------------------------------------------
+-- Profession windows (Auto-plan: materials your professions use)
+---------------------------------------------------------------------------
+-- Retail lists every recipe of a profession (C_TradeSkillUI), known or not, whatever the window's
+-- filters. The Classic API (WoW Forever, unless it has the modern one) lists only what the window
+-- shows: collapsed headers and filters hide recipes, so what is read there is added to what was read
+-- before ("incomplete"). Classic Enchanting has its own window (the Craft API).
+--
+-- Compat.PROFESSION_WINDOWS: { kind, show, close, update = { events } } per window type; events this
+-- client lacks are skipped by the caller (Compat.IsEventValid).
+-- Compat.ProfessionWindow(kind) -> nil (not open, not ready, or someone else's profession), or
+--   name, read: read(add) calls add(itemID) for every required material of every recipe this
+--   character knows, and returns true when that was the complete list.
+
+Compat.PROFESSION_WINDOWS = {
+    { kind = "trade", show = "TRADE_SKILL_SHOW", close = "TRADE_SKILL_CLOSE",
+        update = { "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_UPDATE", "NEW_RECIPE_LEARNED" } },
+    { kind = "craft", show = "CRAFT_SHOW", close = "CRAFT_CLOSE", update = { "CRAFT_UPDATE" } },
+}
+
+local function ItemIDFromLink(link)
+    return type(link) == "string" and tonumber(link:match("item:(%d+)")) or nil
+end
+
+local function ValidName(name)
+    return type(name) == "string" and name ~= "" and name ~= "UNKNOWN"
+end
+
+local function ModernTradeWindow()
+    local TS = C_TradeSkillUI
+    if TS.IsTradeSkillReady and not TS.IsTradeSkillReady() then return nil end
+    if (TS.IsTradeSkillLinked and TS.IsTradeSkillLinked()) or (TS.IsTradeSkillGuild and TS.IsTradeSkillGuild())
+        or (TS.IsNPCCrafting and TS.IsNPCCrafting()) then
+        return nil -- someone else's recipes
+    end
+    local info = TS.GetBaseProfessionInfo and TS.GetBaseProfessionInfo()
+    local name = info and info.professionName
+    if not ValidName(name) then return nil end
+    return name, function(add)
+        for _, recipeID in ipairs(TS.GetAllRecipeIDs() or {}) do
+            local recipe = TS.GetRecipeInfo and TS.GetRecipeInfo(recipeID)
+            if recipe and recipe.learned then
+                local ok, schematic = pcall(TS.GetRecipeSchematic, recipeID, false)
+                local slots = ok and type(schematic) == "table" and schematic.reagentSlotSchematics
+                for _, slot in ipairs(type(slots) == "table" and slots or {}) do
+                    if slot.required and type(slot.reagents) == "table" then
+                        for _, reagent in ipairs(slot.reagents) do
+                            if type(reagent.itemID) == "number" then add(reagent.itemID) end
+                        end
+                    end
+                end
+            end
+        end
+        return true
+    end
+end
+
+local function ClassicTradeWindow()
+    if IsTradeSkillLinked and IsTradeSkillLinked() then return nil end
+    local name = GetTradeSkillLine()
+    if not ValidName(name) then return nil end
+    return name, function(add)
+        for i = 1, GetNumTradeSkills() or 0 do
+            local _, skillType = GetTradeSkillInfo(i)
+            if skillType and skillType ~= "header" and skillType ~= "subheader" then
+                for r = 1, GetTradeSkillNumReagents(i) or 0 do
+                    local itemID = ItemIDFromLink(GetTradeSkillReagentItemLink(i, r))
+                    if itemID then add(itemID) end
+                end
+            end
+        end
+        return false
+    end
+end
+
+local function ClassicCraftWindow()
+    local name = (GetCraftDisplaySkillLine and GetCraftDisplaySkillLine()) or (GetCraftName and GetCraftName())
+    if not ValidName(name) then return nil end
+    return name, function(add)
+        for i = 1, GetNumCrafts() or 0 do
+            local _, _, craftType = GetCraftInfo(i)
+            if craftType and craftType ~= "header" then
+                for r = 1, GetCraftNumReagents(i) or 0 do
+                    local itemID = ItemIDFromLink(GetCraftReagentItemLink(i, r))
+                    if itemID then add(itemID) end
+                end
+            end
+        end
+        return false
+    end
+end
+
+function Compat.ProfessionWindow(kind)
+    if kind == "trade" then
+        local TS = C_TradeSkillUI
+        if TS and TS.GetAllRecipeIDs and TS.GetRecipeSchematic then return ModernTradeWindow() end
+        if GetTradeSkillLine and GetNumTradeSkills and GetTradeSkillInfo and GetTradeSkillNumReagents
+            and GetTradeSkillReagentItemLink then
+            return ClassicTradeWindow()
+        end
+    elseif kind == "craft" then
+        if GetNumCrafts and GetCraftInfo and GetCraftNumReagents and GetCraftReagentItemLink then
+            return ClassicCraftWindow()
+        end
+    end
+    return nil
+end

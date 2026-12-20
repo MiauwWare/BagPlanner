@@ -6,6 +6,31 @@ local _, ns = ...
 -- Newest first. Blocks: { "h", title } | { "li", level, text } | { "p", text }.
 function ns.GetChangelogData()
 	return {
+		{ version = "Unreleased", date = nil, blocks = {
+			{ "h", "New" },
+			{ "li", 1, "|cffffd100Leave an item out of Auto-plan for a while, not just forever.|r Right-click an item on the Auto-plan tab:" },
+			{ "li", 2, "|cffffd100Skip for now:|r just this item, until you log out (or simply untick it)." },
+			{ "li", 2, "|cffffd100Keep this one:|r just this item (this stack), on this character, until you plan it again." },
+			{ "li", 2, "|cffffd100Always keep:|r every copy, on all your characters (your keep list, as before)." },
+			{ "li", 2, "Auto-plan's mark on the item is removed right away, so it can't be sold by accident. |cffffd100Plan it again|r brings it back." },
+			{ "li", 1, "|cffffd100Undo.|r Changed your mind after clicking Apply? The new |cffffd100Undo|r button (or |cff8fd3ff/bplan plan undo|r) takes the last Apply back." },
+			{ "li", 1, "|cffffd100Materials your professions use are kept.|r Open each of your profession windows once, and Auto-plan keeps the thread, cloth, herbs and other materials your recipes need. Materials your other characters on the realm use are kept too, so you can mail them over." },
+			{ "li", 1, "|cffffd100Items you can open are kept:|r clams, bags of loot and locked boxes are no longer sold unopened." },
+			{ "li", 1, "|cffffd100A minimum auction house profit.|r Next to Worth more from (% of vendor price), a new rule with gold and silver boxes: an item is kept for the auction house only when it also earns at least that much more there, for the whole stack. Smaller gains are sold or disenchanted instead. Off by default." },
+			{ "li", 1, "|cffffd100A limit for selling at the vendor by itself.|r With Auto-plan my bags when I open a vendor on, items worth more than the limit you set aren't sold there: they wait for you on the Auto-plan tab." },
+			{ "h", "Improved" },
+			{ "li", 1, "|cffffd100The Auto-plan tab is easier to use:|r" },
+			{ "li", 2, "|cffffd100Untick an item to leave it out|r of the plan for now. It stays where it is, faded, and Apply skips it. Each group has a checkbox for all of its items, and its header says how many are ticked (Sell (20 of 23))." },
+			{ "li", 2, "|cffffd100Every group folds|r with a +/- button." },
+			{ "li", 2, "In the rules, |cffffd100pick a quality from a menu|r instead of clicking through them." },
+			{ "li", 2, "A short |cffffd100\"how it works\"|r line for your first visit." },
+			{ "li", 1, "|cffffd100The Kept group is sorted by reason|r, e.g. Possible upgrade (6) or Worth more on the auction house (4): click a reason to see its items." },
+			{ "li", 1, "|cffffd100The Auto-plan tab tells you when prices are missing:|r without Auctionator, before your first scan, or when disenchant planning is off on the character." },
+			{ "li", 1, "|cffffd100The auction house check counts the 5% auction house cut|r, so an item that would earn less there after the fee is sold instead." },
+			{ "h", "Fixed" },
+			{ "li", 1, "|cffffd100Auto-plan now disenchants gear the auction house check used to keep.|r Gear was kept as soon as the auction house paid 200% of the vendor price, even when disenchanting paid much more. The auction house price is now compared with whatever pays more, a vendor or disenchanting." },
+			{ "li", 1, "|cffffd100Possible upgrades no longer include lighter armor.|r A warrior in mail no longer keeps every cloth or leather piece with a higher item level." },
+		} },
 		{ version = "v1.7.0", date = "2026-12-19", blocks = {
 			{ "h", "New" },
 			{ "li", 1, "|cffffd100Auto-plan: let BagPlanner plan your bags for you.|r The new Auto-plan tab of the BagPlanner window shows what your rules do with every item in your bags: what gets sold, what gets disenchanted, and what is kept, each with the reason. Click |cffffd100Apply|r and the items are marked; your next vendor visit does the rest. Also: |cff8fd3ff/bplan plan|r." },

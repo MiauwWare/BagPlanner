@@ -14,8 +14,9 @@
 --   label*         tab text (the mark count is added), icon (texture shown before it)
 --   set*           the mark set listed (ns.SellMarks / ns.DisenchantMarks / ns.BankMarks); or instead:
 --   collect(out)   fills out with the tab's own entries, in display order, and returns their total.
---                  Item entries as below, plus note (grey text in place of the value); header rows:
---                  { header = true, text, value or note, tooltip (text) }.
+--                  Item entries as below, plus note (grey text in place of the value) and dim (drawn
+--                  faded); header rows: { header = true, text, value or note, tooltip (text), indent
+--                  (pixels), foldable (a +/- button that calls onHeaderClick), folded }.
 --   count()        the number on the tab, or nil for none (default: the set's mark count)
 --   valueOf        function(entry) -> copper, or nil = unknown (shown as "?", not in the total).
 --                  entry has guid, link, itemID, count, bag, slot, inBags.
@@ -30,8 +31,11 @@
 --   onEntries(frame, entries, total)    after collecting, before the rows are drawn
 --   decorateRow(row, entry)             after a row is drawn (row:SetMarker(true) = gold bar)
 --   tooltipLines(entry, tooltip)        extra lines on an item's tooltip
---   onRightClick(entry)                 right-click on an item (default: unmark it, by the player)
---   onHeaderClick(entry)                left-click on a header row
+--   onRightClick(entry, button)         right-click on an item (default: unmark it, by the player);
+--                                       button = the row's item button (to anchor a menu)
+--   onHeaderClick(entry)                left-click on a header row (or its +/- button)
+--   checkable(entry)                    true = a checkbox at the row's left (items and headers);
+--   isChecked(entry), onCheck(entry, checked), checkTooltip(entry) -> text: its state, click, tooltip
 --   coversList()   true = the tab shows its own widgets in place of the list (scroll area hidden)
 --
 -- Combat: once a secure tab has built its widgets the window holds a protected frame, and may then
@@ -47,6 +51,10 @@ local MAX_FOOTER = 34
 local ROW_H = 22
 local COUNT_W = 34
 local ICON_SIZE = 18
+local CHECK_SIZE, CHECK_W = 22, 20 -- checkbox, and the room it takes
+local FOLD_SIZE, FOLD_W = 14, 18   -- header +/- button, and the room it takes
+local PLUS_TEX = "Interface\\Buttons\\UI-PlusButton-Up"
+local MINUS_TEX = "Interface\\Buttons\\UI-MinusButton-Up"
 local TAB_MARGIN = 12 -- room right of the last tab
 local GetItemIconByID = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
 local QUESTION_ICON = 134400 -- INV_Misc_QuestionMark
@@ -193,13 +201,38 @@ local function ItemOnClick(self, mouseButton)
         if mouseButton == "LeftButton" and current.onHeaderClick then current.onHeaderClick(e) end
     elseif mouseButton == "RightButton" then
         if current.onRightClick then
-            current.onRightClick(e)
+            current.onRightClick(e, self)
         else
             current.set:UnmarkByUser(e.guid) -- the list refreshes itself (OnMarksChanged)
         end
     elseif e.link and HandleModifiedItemClick then
         HandleModifiedItemClick(e.link)
     end
+end
+
+local function CheckOnClick(self)
+    local e = self.entry
+    if e and current and current.onCheck then current.onCheck(e, self:GetChecked() and true or false) end
+end
+
+local function CheckOnEnter(self)
+    self:GetParent().Highlight:Show()
+    local e = self.entry
+    local text = e and current and current.checkTooltip and current.checkTooltip(e)
+    if not text then return end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetText(text, 1, 1, 1, 1, true)
+    GameTooltip:Show()
+end
+
+local function CheckOnLeave(self)
+    self:GetParent().Highlight:Hide()
+    GameTooltip:Hide()
+end
+
+local function FoldOnClick(self)
+    local e = self.entry
+    if e and current and current.onHeaderClick then current.onHeaderClick(e) end
 end
 
 local function SetMarker(row, shown)
@@ -269,8 +302,39 @@ local function GetRow(i)
     item.Text:SetWordWrap(false)
     row.Item = item
 
+    -- Optional checkbox (checkable tabs) and header +/- button, placed per row by SetRow.
+    local check = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
+    check:SetSize(CHECK_SIZE, CHECK_SIZE)
+    check:SetScript("OnClick", CheckOnClick)
+    check:SetScript("OnEnter", CheckOnEnter)
+    check:SetScript("OnLeave", CheckOnLeave)
+    check:Hide()
+    row.Check = check
+    local fold = CreateFrame("Button", nil, row)
+    fold:SetSize(FOLD_SIZE, FOLD_SIZE)
+    fold:SetHighlightTexture("Interface\\Buttons\\UI-PlusButton-Hilight", "ADD")
+    fold:SetScript("OnClick", FoldOnClick)
+    fold:Hide()
+    row.Fold = fold
+
     rows[i] = row
     return row
+end
+
+-- The checkbox at x, when the tab makes this entry checkable. Returns the x after it.
+local function PlaceCheck(row, e, x)
+    local check = row.Check
+    if current.checkable and current.checkable(e) then
+        check.entry = e
+        check:ClearAllPoints()
+        check:SetPoint("LEFT", row, "LEFT", x - 1, 0)
+        check:SetChecked(current.isChecked and current.isChecked(e) and true or false)
+        check:Show()
+        return x + CHECK_W
+    end
+    check.entry = nil
+    check:Hide()
+    return x
 end
 
 local function SetHeaderRow(row, e)
@@ -279,6 +343,20 @@ local function SetHeaderRow(row, e)
     row.Money:SetTextColor(1, 0.82, 0)
     row.Money:SetAlpha(1)
     SetMarker(row, false)
+    local x = 4 + (e.indent or 0)
+    local fold = row.Fold
+    if e.foldable then
+        fold.entry = e
+        fold:SetNormalTexture(e.folded and PLUS_TEX or MINUS_TEX)
+        fold:ClearAllPoints()
+        fold:SetPoint("LEFT", row, "LEFT", x, 0)
+        fold:Show()
+        x = x + FOLD_W
+    else
+        fold.entry = nil
+        fold:Hide()
+    end
+    x = PlaceCheck(row, e, x)
     row.Item.Icon:Hide()
     row.Item.Text:ClearAllPoints()
     row.Item.Text:SetPoint("LEFT")
@@ -286,24 +364,28 @@ local function SetHeaderRow(row, e)
     row.Item.Text:SetAlpha(1)
     row.Item.Text:SetText(e.text)
     row.Item.entry = e
-    local room = ContentWidth() - 10 - row.Money:GetStringWidth()
+    local room = ContentWidth() - 10 - x - row.Money:GetStringWidth()
     row.Item:ClearAllPoints()
-    row.Item:SetPoint("LEFT", row, "LEFT", 4, 0)
+    row.Item:SetPoint("LEFT", row, "LEFT", x, 0)
     row.Item:SetWidth(max(10, min(row.Item.Text:GetStringWidth() + 2, room)))
     row:Show()
 end
 
 local function SetRow(row, e)
     if e.header then return SetHeaderRow(row, e) end
-    if row.Item.Icon:IsShown() == false then -- was a header row: back to the item layout
-        row.Item.Icon:Show()
-        row.Item.Text:ClearAllPoints()
-        row.Item.Text:SetPoint("LEFT", row.Item.Icon, "RIGHT", 5, 0)
-        row.Item.Text:SetPoint("RIGHT")
-        row.Item:ClearAllPoints()
-        row.Item:SetPoint("LEFT", row.Count, "RIGHT", 6, 0)
-    end
-    local dim = not e.inBags
+    row.Fold.entry = nil
+    row.Fold:Hide()
+    local x = PlaceCheck(row, e, 0)
+    row.Count:ClearAllPoints()
+    row.Count:SetPoint("LEFT", row, "LEFT", x, 0)
+    row.Item.Icon:Show()
+    row.Item.Text:ClearAllPoints()
+    row.Item.Text:SetPoint("LEFT", row.Item.Icon, "RIGHT", 5, 0)
+    row.Item.Text:SetPoint("RIGHT")
+    row.Item:ClearAllPoints()
+    row.Item:SetPoint("LEFT", row.Count, "RIGHT", 6, 0)
+
+    local dim = not e.inBags or e.dim
     row.Count:SetText(e.count .. "x")
     if e.note then
         row.Money:SetText(e.note)
@@ -318,7 +400,7 @@ local function SetRow(row, e)
     row.Money:SetAlpha(alpha)
     row.Item.Text:SetAlpha(dim and 0.6 or 1)
     row.Item.Icon:SetTexture(e.icon)
-    row.Item.Icon:SetDesaturated(dim)
+    row.Item.Icon:SetDesaturated(dim and true or false)
     row.Item.Icon:SetAlpha(dim and 0.6 or 1)
     row.Item.Text:SetText(e.link or e.name)
     row.Item.entry = e
@@ -326,7 +408,7 @@ local function SetRow(row, e)
 
     local text = row.Item.Text
     local textW = text.GetUnboundedStringWidth and text:GetUnboundedStringWidth() or text:GetStringWidth()
-    local room = ContentWidth() - COUNT_W - 6 - ICON_SIZE - 5 - 10 - row.Money:GetStringWidth()
+    local room = ContentWidth() - x - COUNT_W - 6 - ICON_SIZE - 5 - 10 - row.Money:GetStringWidth()
     row.Item:SetWidth(ICON_SIZE + 5 + max(10, min(textW + 2, room)))
     row:Show()
 end
@@ -451,6 +533,8 @@ function Refresh()
         rows[i]:Hide()
         rows[i].Highlight:Hide()
         rows[i].Item.entry = nil
+        rows[i].Check.entry = nil
+        rows[i].Fold.entry = nil
     end
     frame.Content:SetHeight(max(1, #entries * ROW_H))
 
