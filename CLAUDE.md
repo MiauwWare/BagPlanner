@@ -157,15 +157,20 @@ still be on VendorPlanner data:
     loaded; (2) keep rules: equipment sets (both checks: the slot's `GetContainerItemEquipmentSetInfo` and every
     item ID in `C_EquipmentSet.GetItemIDs`, i.e. all copies: safe side on purpose), possible upgrades (item level
     above the lowest equipped in its slots and no red tooltip line); (3) category: junk (grey: sell), gear
-    (max quality; AH check; then the vendor-or-disenchant advice `ns.GetBagAdvice`, disenchant only if
-    `ns.CheckDisenchantable` else sell; no DE price → keep; disenchant planning off / no Auctionator → sell),
+    (max quality; the vendor-or-disenchant advice `ns.GetBagAdvice`, disenchant only if
+    `ns.CheckDisenchantable` else sell; then the AH check against the better of vendor and disenchant value,
+    so DE-worthy gear isn't kept for a smaller AH price; no DE price → keep; disenchant planning off / no
+    Auctionator → sell),
     materials (trade goods / reagents / gems / enhancements; max quality; the AH decides), consumables (off;
     "10+ levels below you" sub-option), recipes (off; "already known" sub-option), other (max quality; the AH
     decides). Defaults (user: "go with your defaults"): junk on, gear on up to Rare, materials on up to
     Uncommon, consumables off, recipes off, other on up to Common, keep sets + upgrades on, AH check on at
-    200%, no price → keep, plan at vendor off.
-    **AH check** (`ns.GetAuctionPrice`, by link then item ID): price ≥ `planAHPercent` % of the vendor price →
-    keep. Bound items skip it (can't be auctioned). No price: materials / other → keep unless `planSellNoPrice`;
+    200%, minimum profit 0g 0s, no price → keep, plan at vendor off.
+    **AH check** (`ns.GetAuctionPrice`, by link then item ID): price ≥ `planAHPercent` % of the base (vendor
+    price; gear that is planned for disenchanting: its disenchant value) **and** (price − base) × stack count ≥
+    the minimum profit (`planAHMinProfitGold` / `planAHMinProfitSilver`, user request) → keep; percentage met but
+    profit too low → the item goes on (sold / disenchanted, the row's detail says why). Rule types: `bool`,
+    `quality`, `number` (whole number, `unit` text: `%`, gold / silver icon). Bound items skip it (can't be auctioned). No price: materials / other → keep unless `planSellNoPrice`;
     other categories → not held back.
 25. **The planner owns its marks**: `MarkSet:Mark(bag, slot, auto)` stores `auto = true`. Apply adds planned
     marks (moving an auto mark between sets is an add) and removes auto marks the rules no longer want

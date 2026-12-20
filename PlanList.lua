@@ -191,7 +191,7 @@ local function SyncRules()
             c.widget:SetChecked(value and true or false)
         elseif rule.type == "quality" then
             c.widget:SetText(ns.PlanQualityText(value))
-        elseif rule.type == "percent" and not c.widget:HasFocus() then
+        elseif rule.type == "number" and not c.widget:HasFocus() then
             c.widget:SetText(tostring(value))
         end
         c.widget:SetEnabled(enabled)
@@ -217,7 +217,7 @@ local function RuleOnEnter(self)
     GameTooltip:Show()
 end
 
-local function SavePercent(box)
+local function SaveNumber(box)
     local rule = box.rule
     local v = tonumber(box:GetText())
     if v then
@@ -286,7 +286,7 @@ local function BuildRules(frame)
                 end)
                 label:SetPoint("TOPLEFT", x + 26, y - 3)
                 label:SetPoint("RIGHT", widget, "LEFT", -6, 0)
-            elseif rule.type == "percent" then
+            elseif rule.type == "number" then
                 widget = CreateFrame("EditBox", nil, content, "InputBoxTemplate")
                 widget:SetSize(44, 20)
                 widget:SetPoint("TOPRIGHT", content, "TOPRIGHT", -18, y)
@@ -304,12 +304,12 @@ local function BuildRules(frame)
                         self.cancel = nil
                         SyncRules()
                     else
-                        SavePercent(self)
+                        SaveNumber(self)
                     end
                 end)
-                local pct = content:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-                pct:SetPoint("LEFT", widget, "RIGHT", 3, 0)
-                pct:SetText("%")
+                local unit = content:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+                unit:SetPoint("LEFT", widget, "RIGHT", 3, 0)
+                unit:SetText(rule.unit or "")
                 label:SetPoint("TOPLEFT", x + 26, y - 3)
                 label:SetPoint("RIGHT", widget, "LEFT", -8, 0)
             end
