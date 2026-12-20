@@ -145,17 +145,22 @@ still be on VendorPlanner data:
 
 23. **Auto-plan tab** of the list window (`PlanList.lua`; user wish: independent of the bag addon, so no
     button in bag frames): a live preview of the carried bags grouped **Sell / Disenchant / No longer planned /
-    Kept**, every row with its reason (short note + tooltip detail), a gold bar on rows Apply changes. Kept is
-    folded; unfolded it shows one foldable sub-group per reason (`e.group`: the note, or a stable name where
+    Kept**, every row with its reason (short note + tooltip detail), a gold bar on rows Apply changes. Every
+    group folds (+/- button or click on the header; Kept starts folded). **Checkboxes** (user wish: better UX)
+    on Sell / Disenchant rows: untick = skipped for now (the row stays in place, faded, note "skipped", out of
+    the totals and of Apply); the group header's checkbox ticks / unticks the whole group and its text says
+    "n of m". Kept unfolded shows one foldable sub-group per reason (`e.group`: the note, or a stable name where
     notes differ per item, e.g. "AH 240%" → "worth more on the auction house"), biggest first, open by default
-    only with ≤ 10 kept items. **Notices** on top when prices are missing (no Auctionator / nothing priced /
+    only with ≤ 10 kept items. A **"how it works"** line on top until the first Apply from the tab, or until
+    clicked (`db.planHelpSeen`). **Notices** when prices are missing (no Auctionator / nothing priced /
     no disenchant prices, from `plan.stats`) or disenchant planning is off. Footer: **Rules** (the rules in place
     of the list), **Undo** (shown while the last Apply can be taken back), **Apply**. The preview is the
     confirmation (no popup). `/bplan plan` (tab), `/bplan plan apply`, `/bplan plan undo`.
 24. **Rules** (`Planner.lua`): ONE table `ns.PLAN_RULES` draws both the settings page **Auto-plan** (searchable)
     and the tab's Rules view; flat account-wide `db.plan*` keys. Rule types: `bool`, `quality`, `number` (whole
     number, `unit` text: `%`, gold / silver icon; `joins` = drawn on another rule's row in the Rules view, e.g.
-    gold + silver boxes side by side (user request); the settings page keeps a slider row for each).
+    gold + silver boxes side by side (user request); the settings page keeps a slider row for each). In the
+    Rules view a quality rule opens a menu of the qualities (radio choices).
     Decision order, first match wins:
     (1) always kept: marked by the player (any set, incl. bank), keep list (`db.planKeepList[itemID]`, true =
     keep, false = plan a built-in one; account-wide by user choice), built-in tools (`BUILTIN_KEEP`: hearthstone,
@@ -196,7 +201,8 @@ still be on VendorPlanner data:
     ask and buyback holds 12 items.
 27. **Leaving an item out**, three reaches (user request: a temporary way besides "all characters, forever"),
     the tab's right-click **menu** (`Compat.ShowContextMenu`: `MenuUtil` context menu, or a small own menu where
-    the client lacks it): **Skip for now** (this instance until logout / reload: `sessionSkip`, not saved),
+    the client lacks it): **Skip for now** (planned items only; same as unticking: this instance until logout /
+    reload, `sessionSkip`, not saved; the item keeps its planned action flagged `skipped`),
     **Keep this one** (this instance on this character until planned again: `char.planSkip`), **Always keep
     <item>** (every copy, all characters: keep list; for a built-in tool "Plan <item> anyway" / "Always keep
     again"), and **Plan it again** for a skipped / kept item. Items the player marked get only the keep list
@@ -385,7 +391,7 @@ still be on VendorPlanner data:
 | `Hover.lua` | Item tooltip routing (bag item in `GameTooltip` vs any other item), hover state, three scoped override bindings (`ns.SyncBinding`; the disenchant one only while planning is on, the bank one only for a carried item), `ns.ToggleHovered` / `ns.ToggleHoveredDisenchant` / `ns.ToggleHoveredBank` (at the bank: deposits at once). |
 | `Seller.lua` | Merchant session / selling loop (sale marks only). |
 | `Depositor.lua` | Bank session / deposit loop (bank marks only; see Deposit safety). `ns.Depositor:Start(manual)`, `:IsRunning()`, `:OnItemMarked()`. |
-| `ListWindow.lua` | `ns.ListWindow`: the one list window, a tab per mark set (`:AddTab(spec)`, `:Open(key)`, `:Toggle(key)`, `:Summary(key)`). Rows `Nx [icon][link] value` + total, vertical resize, width grows to fit the tabs (at least 360), saved position (`db.listWindow`, `db.listTab`), right-click unmark, bag events only while shown, combat rule for secure tabs. Tab spec fields documented in the file header (`valueOf` optional, `totalText`). |
+| `ListWindow.lua` | `ns.ListWindow`: the one list window, a tab per mark set (`:AddTab(spec)`, `:Open(key)`, `:Toggle(key)`, `:Summary(key)`). Rows `Nx [icon][link] value` + total, vertical resize, width grows to fit the tabs (at least 360), saved position (`db.listWindow`, `db.listTab`), right-click unmark, bag events only while shown, combat rule for secure tabs. Tab spec fields documented in the file header (`valueOf` optional, `totalText`; header `indent` / `foldable` / `folded`, entry `dim`, row checkboxes: `checkable` / `isChecked` / `onCheck` / `checkTooltip`). |
 | `SellList.lua` | Vendoring tab spec (`ns.ToggleSellList`, `ns.ToggleListWindow`, `ns.GetSellSummary`). |
 | `DisenchantList.lua` | Disenchanting tab spec (`ns.ToggleDisenchantList`, `ns.GetDisenchantSummary`), the secure Disenchant button (built the first time the tab shows) + cast watcher (see Disenchant safety). |
 | `Mailer.lua` | Mailing to the disenchanter (see Mail safety): `ns.GetDisenchanter/SetDisenchanter` (per realm), `ns.Mailer:Start()`, `:ButtonState(n)`, `:IsRunning()`, the button below the mail window (`BagPlannerMailButton`, child of `SendMailFrame`, built at the first `MAIL_SHOW`), arrival auto-marking. |
@@ -411,7 +417,7 @@ Shared state lives on the addon namespace `ns`; `_G.BagPlanner` exposes the `VP`
 
 - `BagPlannerDB` (account): `keybind` (string, `""` = disabled), `deKeybind`, `bankKeybind`, `autoSell`, `announce`, `sellTradeable`, `autoDeposit`, `announceDeposit`, `showOverlay`, `showHint`, `showAdvice`, `showBreakdown`, the Auto-plan rules (`plan*`, see `ns.DEFAULTS` / requirement 24; `planKeepList[itemID]`), `planReagents` (`[charKey][profession][itemID] = true`, requirement 29), `showMinimap`, `showWhatsNew`, `deMailTo` (`[realm] = name`);
   data: `deMailed` (`[guid] = { itemID, link, to, from, at }`, items mailed for disenchanting, on their way);
-  UI state (no settings row): `minimapAngle`, `listWindow`, `listTab` (`"sell"`/`"disenchant"`/`"bank"`/`"plan"`), `changelogWindow`, `lastSeenVersion`.
+  UI state (no settings row): `planHelpSeen` (Auto-plan's "how it works" line dismissed), `minimapAngle`, `listWindow`, `listTab` (`"sell"`/`"disenchant"`/`"bank"`/`"plan"`), `changelogWindow`, `lastSeenVersion`.
 - `BagPlannerCharDB` (per character): `marks[guid]` (for sale), `deMarks[guid]` (for disenchanting) and
   `bankMarks[guid]` (for the bank), all `{ itemID, link, count, markedAt, auto }` (`auto` = Auto-plan's mark); `planSkip[guid] = time`; `disenchant` (nil = automatic, else `"all"`/`"tradable"`/`"off"`, see requirement 9).
   `link`/`count` are display-only (refreshed when listing/selling/depositing); the GUID key is the source of truth.
@@ -477,7 +483,9 @@ renders the selected version from pooled font strings.
   planned again; right-click → keep list (every copy, other characters too); equipment set item, possible
   upgrade, hearthstone / tools, quest items kept; Rules view and the settings page change the same values
   (child rules grey out); plan at the vendor on → opening a vendor plans and sells; with a vendor limit, pricier stacks wait (chat line).
-  Auto-plan additions: right-click menu (Skip for now → gone after /reload; Keep this one → survives; Always
+  Auto-plan additions: untick a planned row (stays faded, "n of m" in the header, Apply skips it), group
+  checkbox, +/- folding on every group, quality menu in the Rules view, gold + silver boxes on one row, the
+  "how it works" line (gone after Apply or a click); right-click menu (Skip for now → gone after /reload; Keep this one → survives; Always
   keep → every copy, other character; an auto-marked item loses its mark at once); Undo after Apply (also a
   moved mark sell → disenchant goes back); a clam / lockbox kept; a cloth piece isn't "possible upgrade" for a
   mail wearer; open a profession window → its materials kept (Rules view lists the profession), an alt's too;

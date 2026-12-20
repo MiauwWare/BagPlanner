@@ -245,7 +245,7 @@ end
 -- Context menu
 ---------------------------------------------------------------------------
 -- Compat.ShowContextMenu(owner, title, items): a right-click menu at the cursor. items: list of
--- { text, func, tooltip (optional) }. Blizzard's menu (MenuUtil) where the client has it, else a
+-- { text, func, tooltip (optional), checked (optional: a choice among several, true = the current one) }. Blizzard's menu (MenuUtil) where the client has it, else a
 -- small menu of our own (closes on a click elsewhere, Escape, or after a choice).
 
 local function AddMenuTooltip(tooltip, title, text)
@@ -324,7 +324,11 @@ local function ShowFallbackMenu(title, items)
     for i, item in ipairs(items) do
         local b = FallbackMenuButton(menu, i)
         b.item = item
-        b.Text:SetText(item.text)
+        if item.checked ~= nil then
+            b.Text:SetText((item.checked and "|cffffd100>|r " or "   ") .. item.text)
+        else
+            b.Text:SetText(item.text)
+        end
         b:ClearAllPoints()
         b:SetPoint("TOPLEFT", 8, y)
         b:SetPoint("TOPRIGHT", -8, y)
@@ -349,7 +353,15 @@ function Compat.ShowContextMenu(owner, title, items)
         MenuUtil.CreateContextMenu(owner, function(_, root)
             if title then root:CreateTitle(title) end
             for _, item in ipairs(items) do
-                local button = root:CreateButton(item.text, function() item.func() end)
+                local button
+                if item.checked ~= nil then
+                    button = root:CreateRadio(item.text, function() return item.checked end, function()
+                        item.func()
+                        return MenuResponse and MenuResponse.Close
+                    end)
+                else
+                    button = root:CreateButton(item.text, function() item.func() end)
+                end
                 if item.tooltip and button and button.SetTooltip then
                     button:SetTooltip(function(tooltip) AddMenuTooltip(tooltip, item.text, item.tooltip) end)
                 end

@@ -11,7 +11,9 @@
 -- last Apply back (this session).
 --
 -- Leaving an item out of the plan, three reaches (right-click on the tab):
---   skip for now     this item instance, until logout / reload (sessionSkip, not saved)
+--   skip for now     this item instance, until logout / reload (sessionSkip, not saved): the item
+--                    keeps its planned action, flagged skipped (the tab's unticked rows), and Apply
+--                    leaves it alone
 --   keep this one    this item instance, on this character, until planned again (char.planSkip;
 --                    also set when the player removes one of Auto-plan's marks)
 --   always keep      every copy of the item, on all characters (db.planKeepList)
@@ -19,7 +21,7 @@
 --
 -- For each item the first step that decides wins:
 --   1. always kept: items you marked yourself, your keep list (item types, all characters), your
---      hearthstone and profession tools (built-in list, can be overridden), items you skipped / kept,
+--      hearthstone and profession tools (built-in list, can be overridden), items you kept one by one,
 --      quest items, keys, ammo, bags, mounts / pets / toys, shirts and tabards, Legendary+,
 --      no vendor value, item data not loaded yet
 --   2. keep rules: equipment sets, items you can open, materials your professions use, possible
@@ -557,9 +559,6 @@ local function Decide(ctx, e, info)
     end
     local listed = KeepListReason(e.itemID)
     if listed then return nil, nil, listed, "Every copy is kept, on all your characters. Right-click to change it." end
-    if sessionSkip[e.guid] then
-        return nil, nil, "skipped for now", "You skipped it until you log out or reload. Right-click to plan it again."
-    end
     if ctx.skip[e.guid] then
         return nil, nil, "you kept this one", "You chose to keep this item (or removed Auto-plan's mark from it). "
             .. "Other copies are still planned. Right-click to plan it again."
@@ -672,16 +671,17 @@ end
 
 -- One pass over the carried bags. Returns
 --   { entries = { e, ... }, byGUID = { [guid] = e }, sell = n, disenchant = n, sellValue, deValue,
---     adds = n, removes = n, stats = { ahAsked, ahFound, deAsked, deFound, deOffGear } }
+--     skipped = n, adds = n, removes = n, stats = { ahAsked, ahFound, deAsked, deFound, deOffGear } }
 -- e: guid, bag, slot, link, itemID, count, quality, icon, name, inBags, mark (kind or nil), auto,
 --    action ("sell" / "disenchant" / nil), value, note, detail, group (kept items: the Kept group),
---    change ("add" / "remove" / nil).
+--    skipped (planned, but skipped for now: not counted, not marked), change ("add" / "remove" / nil).
+-- sell / disenchant / sellValue / deValue / adds count only what Apply would act on.
 -- stats: auction prices asked for / found, disenchant values asked for / found, gear sold only
 -- because disenchant planning is off (PlanList.lua's notices).
 function Plan.Build()
     local stats = { ahAsked = 0, ahFound = 0, deAsked = 0, deFound = 0, deOffGear = 0 }
     local plan = { entries = {}, byGUID = {}, sell = 0, disenchant = 0, sellValue = 0, deValue = 0,
-        adds = 0, removes = 0, stats = stats }
+        skipped = 0, adds = 0, removes = 0, stats = stats }
     local db, char = ns.db, ns.char
     if not (db and char) then return plan end
     local ctx = {
@@ -710,7 +710,15 @@ function Plan.Build()
                 e.mark, e.auto = CurrentMark(guid)
                 local group
                 e.action, e.value, e.note, e.detail, group = Decide(ctx, e, info)
-                if e.action then
+                if e.action and sessionSkip[guid] then
+                    e.skipped = true
+                    e.note = "skipped"
+                    plan.skipped = plan.skipped + 1
+                    if e.auto then
+                        e.change = "remove" -- (skipping drops Auto-plan's mark at once; this is a safety net)
+                        plan.removes = plan.removes + 1
+                    end
+                elseif e.action then
                     plan[e.action] = plan[e.action] + 1
                     if e.action == "sell" then plan.sellValue = plan.sellValue + (e.value or 0)
                     else plan.deValue = plan.deValue + (e.value or 0) end
@@ -767,6 +775,7 @@ function Plan.Apply(quiet, maxSellValue)
         end
     end
     local nAdded = added.sell + added.disenchant
+    if not quiet and ns.db then ns.db.planHelpSeen = true end -- the tab's "how it works" line has done its job
     if nAdded + removed > 0 then
         lastApply = undo
         local parts = {}
@@ -873,12 +882,23 @@ local function DropAutoMarksOf(itemID)
     end
 end
 
+-- Skips (true) or plans again (false) these item instances for now (until logout / reload): the
+-- tab's checkboxes. Skipping drops Auto-plan's marks on them at once.
+function Plan.SetSkippedForNow(guids, skipped)
+    for _, guid in ipairs(guids) do
+        if skipped then
+            sessionSkip[guid] = true
+            DropAutoMark(guid)
+        else
+            sessionSkip[guid] = nil
+        end
+    end
+    ns.OnPlanRulesChanged()
+end
+
 -- Leave this item instance out of the plan until logout / reload.
 function Plan.SkipForNow(guid)
-    if not guid then return end
-    sessionSkip[guid] = true
-    DropAutoMark(guid)
-    ns.OnPlanRulesChanged()
+    if guid then Plan.SetSkippedForNow({ guid }, true) end
 end
 
 -- Leave this item instance out of the plan on this character, until it is planned again.
