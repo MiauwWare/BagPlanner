@@ -6,7 +6,7 @@ local _, ns = ...
 -- Newest first. Blocks: { "h", title } | { "li", level, text } | { "p", text }.
 function ns.GetChangelogData()
 	return {
-		{ version = "Unreleased", date = nil, blocks = {
+		{ version = "v1.8.0", date = "2026-12-20", blocks = {
 			{ "h", "New" },
 			{ "li", 1, "|cffffd100Leave an item out of Auto-plan for a while, not just forever.|r Right-click an item on the Auto-plan tab:" },
 			{ "li", 2, "|cffffd100Skip for now:|r just this item, until you log out (or simply untick it)." },
