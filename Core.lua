@@ -47,7 +47,9 @@ ns.DEFAULTS = {
     planKeepSets = true,             -- keep items in an equipment set
     planKeepUpgrades = true,         -- keep gear you can wear with a higher item level than yours
     planCheckAH = true,              -- keep items the AH pays at least planAHPercent % of the vendor price for
-    planAHPercent = 200,
+    planAHPercent = 200,             -- (gear: of the better of vendor and disenchant value)
+    planAHMinProfitGold = 0,         -- ...and that earn at least this much more there (whole stack;
+    planAHMinProfitSilver = 0,       --    0 + 0 = no minimum)
     planSellNoPrice = false,         -- materials / other items without an auction price: sell (else keep)
     planOnVendor = false,            -- plan the bags by themselves when a vendor opens (then sell)
     -- Item types always kept (true) or, for a built-in one (hearthstone, tools), not kept (false).

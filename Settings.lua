@@ -480,11 +480,12 @@ local function BuildSettings()
                     for q = ns.PLAN_QUALITY_MIN, ns.PLAN_QUALITY_MAX do container:Add(q, ns.PlanQualityText(q)) end
                     return container:GetData()
                 end, rule.tooltip)
-        elseif rule.type == "percent" and Settings.CreateSlider and Settings.CreateSliderOptions then
+        elseif rule.type == "number" and Settings.CreateSlider and Settings.CreateSliderOptions then
             local options = Settings.CreateSliderOptions(rule.min, rule.max, rule.step)
             if options.SetLabelFormatter and MinimalSliderWithSteppersMixin and MinimalSliderWithSteppersMixin.Label then
+                local unit = rule.unit or ""
                 options:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, function(value)
-                    return ("%d%%"):format(value)
+                    return math.floor(value + 0.5) .. unit
                 end)
             end
             init = Settings.CreateSlider(planPage,
