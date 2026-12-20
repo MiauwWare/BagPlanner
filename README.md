@@ -37,8 +37,8 @@ Alt-click for Banking, Shift-click for what's new, drag to move it.
 ## Auto-plan
 
 Open the **Auto-plan** tab (`/bplan plan`). It shows every item in your bags under **Sell**, **Disenchant**
-or **Kept**, each with the reason. Click **Apply** to mark the planned items, and your next vendor visit
-does the rest.
+or **Kept**, each with the reason (hover an item for the details). Click **Apply** to mark the planned items,
+and your next vendor visit does the rest. Changed your mind? **Undo** takes the last Apply back.
 
 **What it plans by default:**
 - Junk (grey items).
@@ -49,26 +49,37 @@ does the rest.
 Consumables and recipes are off by default.
 
 **The auction house check:** an item the auction house pays well for is kept, so you can sell it there.
-"Pays well" means two things, both set in the rules:
+"Pays well" means two things, both set in the rules, and both count the auction house's 5% cut:
 - **A percentage** (default 200%): the auction price must be at least that much of what the item earns
   otherwise. That is the vendor price, or for gear, whatever pays more: a vendor or disenchanting.
 - **A minimum profit** (gold and silver, default none): the auction house must also earn at least that much
   more, for the whole stack. Set it to 50 silver, and a stack that would bring only 20 silver more is sold
   instead of kept.
 
-Soulbound items can't be auctioned, so the check never keeps them.
+Soulbound items can't be auctioned, so the check never keeps them. Without Auctionator, or before your first
+scan, the tab says so at the top.
 
 **What it always keeps:**
 - Items you marked yourself.
-- Items in an equipment set and possible upgrades.
+- Items in an equipment set, and possible upgrades (higher item level, and not lighter armor than you wear
+  in that slot).
+- Items you can still open (clams, bags of loot) and locked boxes.
+- **Materials your professions use.** BagPlanner learns them when you open a profession window: open each of
+  your professions once. Materials your other characters on the realm use are kept too, so you can mail them.
 - Quest items, bags, keys, mounts, pets and toys.
 - Your hearthstone and profession tools.
-- Your **keep list**: right-click an item on the tab to always keep it, on all your characters.
+
+The *Kept* group lists these by reason: click it, then click a reason to see its items.
+
+**Leaving an item out:** right-click it on the tab.
+- **Skip for now:** just this item, until you log out.
+- **Keep this one:** just this item (this stack), on this character, until you plan it again.
+- **Always keep:** every copy, on all your characters (your keep list).
 
 Change the rules with the tab's **Rules** button or on the *Auto-plan* settings page. Apply again after a
 change: Auto-plan removes its own marks that no longer fit (listed under *No longer planned*), but never a
-mark you made. If you unmark one of its marks, it leaves that item alone. For fully hands-off selling, turn
-on *Auto-plan my bags when I open a vendor*.
+mark you made. If you unmark one of its marks, it keeps that item. For fully hands-off selling, turn on
+*Auto-plan my bags when I open a vendor*; a limit there makes pricier items wait for you.
 
 ## Disenchanting
 
@@ -117,6 +128,7 @@ Mouse buttons can't be used. In Baganator, the icons can be moved under its icon
 | `/bplan` | Open the BagPlanner window |
 | `/bplan vendor` · `disenchant` · `bank` · `plan` | Open it on that tab |
 | `/bplan plan apply` | Apply the Auto-plan without opening the window |
+| `/bplan plan undo` | Undo the last Apply |
 | `/bplan settings` | Open the settings |
 | `/bplan sell` · `deposit` · `mail` | Sell, deposit or mail the marked items now (at a vendor, bank or mailbox) |
 | `/bplan mailto Name` | Set your enchanter on this realm (`none` clears it) |

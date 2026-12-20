@@ -1,30 +1,39 @@
 -- BagPlanner: Auto-plan tab of the list window
 -- A live preview of what the rules (Planner.lua) do with the items in your bags, grouped:
+--   No auction prices yet: ...                     <- notices, only when prices are missing
 --   Sell (23)                         4g 12s      <- planned for sale, with the vendor value
 --   Disenchant (3)                    ~2g 10s     <- planned for disenchanting (or mailing to the enchanter)
 --   No longer planned (1)                         <- Auto-plan's own marks that Apply removes
---   Kept (41)                   click to show     <- folded; each row says why it is kept
--- A gold bar marks the rows Apply changes. Apply (footer) makes the marks follow the plan; Rules
--- shows the rules in place of the list (drawn from ns.PLAN_RULES, like the settings page). Right-click
--- an item: always keep that item type (keep list, all characters), or plan it again.
+--   Kept (41)                   click to show     <- folded; unfolded it lists the reasons:
+--     Possible upgrade (6)           show         <-   one foldable group per reason
+-- A gold bar marks the rows Apply changes. Footer: Rules (the rules in place of the list, drawn from
+-- ns.PLAN_RULES like the settings page), Undo (the last Apply, while there is something to take back),
+-- Apply. Right-click an item: a menu to leave it out of the plan for now / this one for good / every
+-- copy on all characters (keep list), or to plan it again.
 -- Built on first show; the plan is rebuilt on each refresh while the tab shows (bag events only while
 -- the window is open, ListWindow.lua).
 
 local _, ns = ...
 local window = ns.ListWindow
+local Compat = ns.Compat
 
 local FOOTER_H = 34
 local ICON = "Interface\\AddOns\\BagPlanner\\media\\logo"
 local INDENT = 22
 local DE_COLOR = "|cffc080ff"
+local WARN_COLOR = "|cffff9933"
+local NOTE_COLOR = "|cffa0a0a0"
+local GROUP_COLOR = "|cffe6e6e6"
+local OPEN_ALL_KEPT = 10 -- with this few kept items, their groups start unfolded
 local CoinText = (C_CurrencyInfo and C_CurrencyInfo.GetCoinTextureString) or GetCoinTextureString
 
 local plan              -- the plan shown (last refresh)
 local showKept = false  -- the Kept group unfolded
+local openGroups = {}   -- [reason] = true / false: a Kept group unfolded / folded by the player
 local showRules = false -- the Rules view in place of the list
-local applyButton, rulesButton, rulesScroll
+local applyButton, undoButton, rulesButton, rulesScroll
 local controls = {}     -- Rules view widgets: { rule, widget, label }
-local keepListLine, clearKeepButton
+local keepListLine, clearKeepButton, skipLine, clearSkipButton, profLine, forgetProfButton
 
 ---------------------------------------------------------------------------
 -- The preview
@@ -41,6 +50,76 @@ local function ByNote(a, b)
     return a.name < b.name
 end
 
+local function ByName(a, b)
+    if a.name ~= b.name then return a.name < b.name end
+    return a.guid < b.guid
+end
+
+local function Capitalized(text)
+    return (text:gsub("^%l", string.upper))
+end
+
+-- Lines at the top when the plan works without prices it would normally use.
+local function AddNotices(out, stats)
+    if not ns.HasDisenchantPrices() then
+        out[#out + 1] = { header = true, kind = "notice",
+            text = WARN_COLOR .. "No prices: Auctionator isn't installed|r",
+            tooltip = "Without Auctionator, Auto-plan can't compare with the auction house or with disenchanting: "
+                .. "gear is sold, and materials and other items are kept (they have no price; Rules: Sell items "
+                .. "without a price)." }
+    elseif stats.ahAsked > 0 and stats.ahFound == 0 then
+        out[#out + 1] = { header = true, kind = "notice",
+            text = WARN_COLOR .. "No auction prices yet: scan the auction house|r",
+            tooltip = "Auctionator has no price for anything in your bags yet. Open the auction house and run a "
+                .. "scan with Auctionator. Until then the auction house check can't keep anything, gear isn't "
+                .. "compared with disenchanting, and materials and other items are kept (no price)." }
+    elseif stats.deAsked > 0 and stats.deFound == 0 then
+        out[#out + 1] = { header = true, kind = "notice",
+            text = WARN_COLOR .. "No disenchant prices yet: scan the auction house|r",
+            tooltip = "Auctionator has no prices yet for what your gear disenchants into (dusts, essences, "
+                .. "shards), so that gear is kept (no DE price). A full Auctionator scan fixes it." }
+    end
+    if stats.deOffGear > 0 then
+        out[#out + 1] = { header = true, kind = "notice",
+            text = NOTE_COLOR .. "Disenchant planning is off: gear is sold|r",
+            tooltip = "Disenchant planning is off on this character (BagPlanner settings, Disenchanting page), "
+                .. "so gear that could be disenchanted is sold instead." }
+    end
+end
+
+-- Kept items, one foldable group per reason (biggest first).
+local function AddKeptGroups(out, kept)
+    local groups, order = {}, {}
+    for _, e in ipairs(kept) do
+        local reason = e.group or e.note or "kept"
+        local list = groups[reason]
+        if not list then
+            list = {}
+            groups[reason] = list
+            order[#order + 1] = reason
+        end
+        list[#list + 1] = e
+    end
+    table.sort(order, function(a, b)
+        if #groups[a] ~= #groups[b] then return #groups[a] > #groups[b] end
+        return a < b
+    end)
+    local openByDefault = #kept <= OPEN_ALL_KEPT
+    for _, reason in ipairs(order) do
+        local list = groups[reason]
+        table.sort(list, ByName)
+        local open = openGroups[reason]
+        if open == nil then open = openByDefault end
+        out[#out + 1] = { header = true, kind = "keptGroup", reason = reason, open = open, indent = INDENT,
+            text = GROUP_COLOR .. Capitalized(reason) .. (" (%d)|r"):format(#list),
+            note = open and "hide" or "show",
+            tooltip = "Click to show or hide these items. Hover an item to see why it is kept." }
+        if open then
+            for _, e in ipairs(list) do out[#out + 1] = e end
+        end
+    end
+end
+
 local function Collect(out)
     plan = ns.Plan.Build()
     local sell, de, remove, kept = {}, {}, {}, {}
@@ -53,10 +132,10 @@ local function Collect(out)
     table.sort(sell, ByValue)
     table.sort(de, ByValue)
     table.sort(remove, ByNote)
-    table.sort(kept, ByNote)
     local function Add(list)
         for _, e in ipairs(list) do out[#out + 1] = e end
     end
+    if #plan.entries > 0 then AddNotices(out, plan.stats) end
     if #sell > 0 then
         out[#out + 1] = { header = true, text = ("Sell (%d)"):format(#sell), value = plan.sellValue,
             tooltip = "Marked for sale: sold at your next vendor (Vendoring tab)." }
@@ -78,8 +157,8 @@ local function Collect(out)
     if #kept > 0 then
         out[#out + 1] = { header = true, kind = "kept", text = ("Kept (%d)"):format(#kept),
             note = showKept and "click to hide" or "click to show",
-            tooltip = "Items the rules keep, each with the reason. Right-click one to always keep it, or to plan it again." }
-        if showKept then Add(kept) end
+            tooltip = "Items the rules keep, grouped by the reason. Right-click an item for more choices." }
+        if showKept then AddKeptGroups(out, kept) end
     end
     return plan.sellValue
 end
@@ -105,28 +184,71 @@ local function TooltipLines(e, tooltip)
             tooltip:AddLine("Auto-plan's mark on it is removed when you click Apply.", 0.6, 0.6, 0.6, true)
         end
     end
+    local Plan = ns.Plan
     local hint
-    if ns.Plan.IsSkipped(e.guid) then
-        hint = "Right-click: plan it again"
-    elseif ns.Plan.IsKept(e.itemID) then
-        hint = "Right-click: stop always keeping this item"
+    if Plan.IsSkipped(e.guid) then
+        hint = "Right-click: plan it again, or always keep it"
+    elseif Plan.IsKept(e.itemID) then
+        hint = "Right-click: stop always keeping it"
+    elseif e.mark and not e.auto then
+        hint = "Right-click: always keep it"
     else
-        hint = "Right-click: always keep this item (every copy, on all your characters)"
+        hint = "Right-click: skip it for now, keep this one, or always keep it"
     end
     tooltip:AddLine(hint, 0.6, 0.6, 0.6, true)
 end
 
-local function OnRightClick(e)
-    if ns.Plan.IsSkipped(e.guid) then
-        ns.Plan.Unskip(e.guid)
-    else
-        ns.Plan.ToggleKeep(e.itemID)
+-- The right-click menu: what to do with this item, from the shortest reach to the widest.
+local function OnRightClick(e, owner)
+    local Plan = ns.Plan
+    local name = e.name ~= "" and e.name or "this item"
+    local guid, itemID = e.guid, e.itemID
+    local items = {}
+    local function Add(text, func, tooltip) items[#items + 1] = { text = text, func = func, tooltip = tooltip } end
+
+    if Plan.IsSkippedForNow(guid) then
+        Add("Plan it again", function() Plan.Unskip(guid) end,
+            "You skipped it for now. Let Auto-plan plan it again right away.")
+        Add("Keep this one", function() Plan.KeepThisOne(guid) end,
+            "Keep this exact item (this stack) out of the plan on this character, also after you log out, "
+                .. "until you plan it again. Other copies are still planned.")
+    elseif Plan.IsKeptOne(guid) then
+        Add("Plan it again", function() Plan.Unskip(guid) end,
+            "You kept this one. Let Auto-plan plan it again.")
+    elseif not (e.mark and not e.auto) and not Plan.IsKept(itemID) then
+        Add("Skip for now", function() Plan.SkipForNow(guid) end,
+            "Leave this item out of the plan until you log out or reload. "
+                .. (e.auto and "Auto-plan's mark on it is removed now." or "Nothing is saved."))
+        Add("Keep this one", function() Plan.KeepThisOne(guid) end,
+            "Keep this exact item (this stack) out of the plan on this character, until you plan it again. "
+                .. "Other copies are still planned." .. (e.auto and " Auto-plan's mark on it is removed now." or ""))
     end
+
+    local state = Plan.KeepState(itemID)
+    if state == "kept" then
+        Add("Stop always keeping " .. name, function() Plan.ToggleKeep(itemID) end,
+            "Take it off your keep list: Auto-plan can plan every copy again, on all your characters.")
+    elseif state == "builtin" then
+        Add("Plan " .. name .. " anyway", function() Plan.ToggleKeep(itemID) end,
+            "Your hearthstone and profession tools are always kept. This lets Auto-plan plan this one like any "
+                .. "other item, on all your characters.")
+    elseif state == "planned" then
+        Add("Always keep " .. name .. " again", function() Plan.ToggleKeep(itemID) end,
+            "Kept again on all your characters, like the other built-in tools.")
+    else
+        Add("Always keep " .. name, function() Plan.ToggleKeep(itemID) end,
+            "Every copy, on all your characters, until you change it (keep list). Auto-plan's marks on them "
+                .. "are removed now.")
+    end
+    Compat.ShowContextMenu(owner, e.link or name, items)
 end
 
 local function OnHeaderClick(e)
     if e.kind == "kept" then
         showKept = not showKept
+        window:Refresh()
+    elseif e.kind == "keptGroup" then
+        openGroups[e.reason] = not e.open
         window:Refresh()
     end
 end
@@ -137,12 +259,18 @@ local function DecorateRow(row, e)
 end
 
 ---------------------------------------------------------------------------
--- Footer: Rules + Apply
+-- Footer: Rules, Undo, Apply
 ---------------------------------------------------------------------------
 
 local function SyncButtons()
     if not applyButton then return end
     rulesButton:SetText(showRules and "Show plan" or "Rules")
+    local undoCount = ns.Plan.UndoCount(plan)
+    undoButton.count = undoCount
+    undoButton:SetShown(undoCount > 0)
+    applyButton:ClearAllPoints()
+    applyButton:SetPoint("BOTTOMLEFT", undoCount > 0 and undoButton or rulesButton, "BOTTOMRIGHT", 6, 0)
+    applyButton:SetPoint("BOTTOMRIGHT", -26, 8) -- clear of the resize grip
     local adds, removes = plan and plan.adds or 0, plan and plan.removes or 0
     if adds + removes == 0 then
         applyButton:SetText("Your bags follow the plan")
@@ -160,11 +288,21 @@ local function ApplyOnEnter(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
     GameTooltip:AddLine("Apply the plan", 1, 1, 1)
     GameTooltip:AddLine("Marks the planned items (gold bar) for sale or for disenchanting, and removes "
-        .. "Auto-plan's marks the rules no longer want. Marks you made yourself are never touched.",
-        0.6, 0.6, 0.6, true)
+        .. "Auto-plan's marks the rules no longer want. Marks you made yourself are never touched. Undo takes "
+        .. "it back.", 0.6, 0.6, 0.6, true)
     if ns.db and ns.db.planOnVendor then
         GameTooltip:AddLine("Also done by itself each time you open a vendor (Rules).", 0.6, 0.6, 0.6, true)
     end
+    GameTooltip:Show()
+end
+
+local function UndoOnEnter(self)
+    local n = self.count or 0
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:AddLine("Undo the last Apply", 1, 1, 1)
+    GameTooltip:AddLine(("Takes back %d change%s: removes the marks it added and puts back the ones it moved or "
+        .. "removed. Items sold since can't come back this way (a vendor's buyback can)."):format(n, n == 1 and "" or "s"),
+        0.6, 0.6, 0.6, true)
     GameTooltip:Show()
 end
 
@@ -178,6 +316,10 @@ local function KeepListCount()
         if kept == true then n = n + 1 end
     end
     return n
+end
+
+local function Plural(n, word)
+    return n .. " " .. word .. (n == 1 and "" or "s")
 end
 
 local function SyncRules()
@@ -197,10 +339,28 @@ local function SyncRules()
         c.widget:SetEnabled(enabled)
         c.label:SetTextColor(enabled and 1 or 0.5, enabled and 1 or 0.5, enabled and 1 or 0.5)
     end
+
     local n = KeepListCount()
-    keepListLine:SetText(("Your keep list: %d item%s. Right-click an item in the plan to add or remove one.")
-        :format(n, n == 1 and "" or "s"))
-    clearKeepButton:SetEnabled(n > 0 or next(ns.db.planKeepList) ~= nil)
+    keepListLine:SetText(("Always kept (keep list, all characters): %s."):format(Plural(n, "item")))
+    clearKeepButton:SetEnabled(n > 0 or next(db.planKeepList) ~= nil)
+
+    local forNow, kept = ns.Plan.SkipCounts(plan)
+    skipLine:SetText(("In your bags: %s skipped for now (until you log out), %s kept one by one.")
+        :format(Plural(forNow, "item"), Plural(kept, "item")))
+    clearSkipButton:SetEnabled(forNow + kept > 0)
+
+    local names, others = ns.Plan.ProfessionSummary()
+    local text
+    if #names == 0 then
+        text = "Profession materials: nothing learned on this character yet. Open each of your profession "
+            .. "windows once."
+    else
+        text = ("Profession materials: learned from %s. Open a profession window again after learning recipes.")
+            :format(table.concat(names, ", "))
+    end
+    if others > 0 then text = text .. (" Also known: %s on this realm."):format(Plural(others, "other character")) end
+    profLine:SetText(text)
+    forgetProfButton:SetEnabled(#names > 0)
 end
 
 local function RulesChanged()
@@ -228,8 +388,8 @@ local function SaveNumber(box)
 end
 
 StaticPopupDialogs["BAGPLANNER_CLEAR_KEEPLIST"] = {
-    text = "Empty your Auto-plan keep list? Items you chose to always keep can be planned again. "
-        .. "(The hearthstone and profession tools stay kept.)",
+    text = "Empty your Auto-plan keep list? Items you chose to always keep can be planned again, on all your "
+        .. "characters. (The hearthstone and profession tools stay kept.)",
     button1 = YES,
     button2 = NO,
     OnAccept = function() ns.Plan.ClearKeepList() end,
@@ -238,6 +398,68 @@ StaticPopupDialogs["BAGPLANNER_CLEAR_KEEPLIST"] = {
     hideOnEscape = true,
     preferredIndex = 3,
 }
+
+-- A number box with its unit after it, its right edge (unit included) at x pixels left of anchor's
+-- left edge (anchor = content: from its right edge). Returns the box.
+local function NumberBox(content, rule, anchor, x, y)
+    local letters = #tostring(rule.max)
+    local box = CreateFrame("EditBox", nil, content, "InputBoxTemplate")
+    box:SetSize(letters <= 2 and 30 or 44, 20)
+    box:SetPoint("TOPRIGHT", anchor, anchor == content and "TOPRIGHT" or "TOPLEFT", -(x + 18), y)
+    box:SetAutoFocus(false)
+    box:SetNumeric(true)
+    box:SetMaxLetters(letters)
+    box:SetJustifyH("RIGHT")
+    box:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    box:SetScript("OnEscapePressed", function(self)
+        self.cancel = true
+        self:ClearFocus()
+    end)
+    box:SetScript("OnEditFocusLost", function(self)
+        if self.cancel then
+            self.cancel = nil
+            SyncRules()
+        else
+            SaveNumber(self)
+        end
+    end)
+    local unit = content:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    unit:SetPoint("LEFT", box, "RIGHT", 3, 0)
+    unit:SetText(rule.unit or "")
+    return box
+end
+
+local function AddControl(widget, rule, label)
+    widget.rule = rule
+    widget:SetScript("OnEnter", RuleOnEnter)
+    widget:SetScript("OnLeave", GameTooltip_Hide)
+    if widget.SetMotionScriptsWhileDisabled then widget:SetMotionScriptsWhileDisabled(true) end
+    controls[#controls + 1] = { rule = rule, widget = widget, label = label }
+end
+
+-- A grey line of text (up to two lines) and a button below it, at y. Returns line, button, the y below.
+local function InfoBlock(content, y, buttonText, onClick, tooltipTitle, tooltipText)
+    local line = content:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    line:SetPoint("TOPLEFT", 2, y)
+    line:SetPoint("RIGHT", content, "RIGHT", -4, 0)
+    line:SetHeight(26)
+    line:SetJustifyH("LEFT")
+    line:SetJustifyV("TOP")
+    local button = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
+    button:SetSize(150, 22)
+    button:SetPoint("TOPLEFT", 0, y - 28)
+    button:SetText(buttonText)
+    button:SetScript("OnClick", onClick)
+    button:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(tooltipTitle, 1, 1, 1)
+        GameTooltip:AddLine(tooltipText, 0.8, 0.8, 0.8, true)
+        GameTooltip:Show()
+    end)
+    button:SetScript("OnLeave", GameTooltip_Hide)
+    if button.SetMotionScriptsWhileDisabled then button:SetMotionScriptsWhileDisabled(true) end
+    return line, button, y - 58
+end
 
 local function BuildRules(frame)
     rulesScroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
@@ -248,9 +470,16 @@ local function BuildRules(frame)
     rulesScroll:SetScrollChild(content)
     rulesScroll:SetScript("OnSizeChanged", function(_, w) content:SetWidth(w) end)
 
+    local joinedBy = {} -- key -> the rule whose box goes on that rule's row (rule.joins)
+    for _, rule in ipairs(ns.PLAN_RULES) do
+        if rule.joins then joinedBy[rule.joins] = rule end
+    end
+
     local y = -2
     for _, rule in ipairs(ns.PLAN_RULES) do
-        if rule.section then
+        if rule.joins then
+            -- drawn on the row of the rule it joins
+        elseif rule.section then
             if y < -2 then y = y - 8 end
             local title = content:CreateFontString(nil, "OVERLAY", "GameFontNormal")
             title:SetPoint("TOPLEFT", 2, y)
@@ -287,60 +516,49 @@ local function BuildRules(frame)
                 label:SetPoint("TOPLEFT", x + 26, y - 3)
                 label:SetPoint("RIGHT", widget, "LEFT", -6, 0)
             elseif rule.type == "number" then
-                widget = CreateFrame("EditBox", nil, content, "InputBoxTemplate")
-                widget:SetSize(44, 20)
-                widget:SetPoint("TOPRIGHT", content, "TOPRIGHT", -18, y)
-                widget:SetAutoFocus(false)
-                widget:SetNumeric(true)
-                widget:SetMaxLetters(4)
-                widget:SetJustifyH("RIGHT")
-                widget:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
-                widget:SetScript("OnEscapePressed", function(self)
-                    self.cancel = true
-                    self:ClearFocus()
-                end)
-                widget:SetScript("OnEditFocusLost", function(self)
-                    if self.cancel then
-                        self.cancel = nil
-                        SyncRules()
-                    else
-                        SaveNumber(self)
-                    end
-                end)
-                local unit = content:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-                unit:SetPoint("LEFT", widget, "RIGHT", 3, 0)
-                unit:SetText(rule.unit or "")
+                local joiner = joinedBy[rule.key]
+                if joiner then
+                    -- e.g. [ 5 ]g [ 50 ]s: the joining box at the right edge, this one before it
+                    local after = NumberBox(content, joiner, content, 0, y)
+                    AddControl(after, joiner, label)
+                    widget = NumberBox(content, rule, after, 8, y)
+                else
+                    widget = NumberBox(content, rule, content, 0, y)
+                end
                 label:SetPoint("TOPLEFT", x + 26, y - 3)
                 label:SetPoint("RIGHT", widget, "LEFT", -8, 0)
             end
-            widget.rule = rule
-            widget:SetScript("OnEnter", RuleOnEnter)
-            widget:SetScript("OnLeave", GameTooltip_Hide)
-            if widget.SetMotionScriptsWhileDisabled then widget:SetMotionScriptsWhileDisabled(true) end
-            controls[#controls + 1] = { rule = rule, widget = widget, label = label }
+            AddControl(widget, rule, label)
             y = y - 24
         end
     end
 
-    y = y - 8
-    keepListLine = content:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    keepListLine:SetPoint("TOPLEFT", 2, y)
-    keepListLine:SetPoint("RIGHT", content, "RIGHT", -4, 0)
-    keepListLine:SetJustifyH("LEFT")
-    y = y - 30
-    clearKeepButton = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
-    clearKeepButton:SetSize(150, 22)
-    clearKeepButton:SetPoint("TOPLEFT", 0, y)
-    clearKeepButton:SetText("Empty keep list")
-    clearKeepButton:SetScript("OnClick", function() StaticPopup_Show("BAGPLANNER_CLEAR_KEEPLIST") end)
-    y = y - 26
+    y = y - 12
+    local title = content:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    title:SetPoint("TOPLEFT", 2, y)
+    title:SetText("Left out of the plan")
+    y = y - 20
+    keepListLine, clearKeepButton, y = InfoBlock(content, y, "Empty keep list",
+        function() StaticPopup_Show("BAGPLANNER_CLEAR_KEEPLIST") end,
+        "Empty keep list", "Items you chose to always keep can be planned again, on all your characters. "
+            .. "The hearthstone and profession tools stay kept.")
+    skipLine, clearSkipButton, y = InfoBlock(content, y, "Plan them again",
+        function() ns.Plan.ClearSkips() end,
+        "Plan them again", "Items you skipped for now or kept one by one (on this character) can be planned "
+            .. "again. Your keep list doesn't change.")
+    profLine, forgetProfButton, y = InfoBlock(content, y, "Forget",
+        function() ns.Plan.ForgetProfessions() end,
+        "Forget profession materials", "Forget what this character's professions use (for example after "
+            .. "dropping a profession). Open your profession windows again to learn it anew.")
+
     local note = content:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     note:SetPoint("TOPLEFT", 2, y - 4)
     note:SetPoint("RIGHT", content, "RIGHT", -4, 0)
     note:SetJustifyH("LEFT")
-    note:SetText("Always kept: items you marked yourself, quest items, keys, ammo, bags, mounts, pets, toys, "
-        .. "shirts and tabards, your hearthstone and profession tools. Also in Options > AddOns > BagPlanner > Auto-plan.")
-    content:SetHeight(-y + 50)
+    note:SetText("Right-click an item in the plan to skip it for now, keep that one, or always keep it. Always "
+        .. "kept: items you marked yourself, quest items, keys, ammo, bags, mounts, pets, toys, shirts and tabards, "
+        .. "your hearthstone and profession tools. Also in Options > AddOns > BagPlanner > Auto-plan.")
+    content:SetHeight(-y + 60)
 end
 
 local function SetRulesShown(frame, shown)
@@ -364,10 +582,17 @@ local function Create(frame)
         window:Refresh()
     end)
 
+    undoButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+    undoButton:SetSize(64, 24)
+    undoButton:SetPoint("BOTTOMLEFT", rulesButton, "BOTTOMRIGHT", 6, 0)
+    undoButton:SetText("Undo")
+    undoButton:SetScript("OnClick", function() ns.Plan.Undo() end) -- the list refreshes (OnMarksChanged)
+    undoButton:SetScript("OnEnter", UndoOnEnter)
+    undoButton:SetScript("OnLeave", GameTooltip_Hide)
+    undoButton:Hide()
+
     applyButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
     applyButton:SetHeight(24)
-    applyButton:SetPoint("BOTTOMLEFT", rulesButton, "BOTTOMRIGHT", 6, 0)
-    applyButton:SetPoint("BOTTOMRIGHT", -26, 8) -- clear of the resize grip
     applyButton:SetScript("OnClick", function() ns.Plan.Apply() end) -- the list refreshes (OnMarksChanged)
     applyButton:SetScript("OnEnter", ApplyOnEnter)
     applyButton:SetScript("OnLeave", GameTooltip_Hide)
@@ -386,13 +611,14 @@ window:AddTab({
     emptyText = "Your bags are empty.",
     footerHeight = FOOTER_H,
     onCreate = Create,
-    onSelect = function(frame)
+    onSelect = function()
         rulesButton:Show()
         applyButton:Show()
         if rulesScroll then rulesScroll:SetShown(showRules) end
     end,
     onDeselect = function()
         if rulesButton then rulesButton:Hide() end
+        if undoButton then undoButton:Hide() end
         if applyButton then applyButton:Hide() end
         if rulesScroll then rulesScroll:Hide() end
     end,

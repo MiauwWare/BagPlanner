@@ -55,9 +55,7 @@ local mailButton   -- the button below the mail window (built at the first MAIL_
 -- The disenchanter (per realm)
 ---------------------------------------------------------------------------
 
-local function RealmKey()
-    return (GetNormalizedRealmName and GetNormalizedRealmName()) or (GetRealmName and GetRealmName()) or "?"
-end
+local RealmKey = ns.RealmKey
 
 -- Names: on WoW Forever a character has a first name and a surname ("Vystery Smith"), and one player's
 -- characters often share the first name. So a name is always kept whole, space included, and compared
@@ -70,9 +68,7 @@ local function TidyName(name)
 end
 
 -- This character, for the "from" of a mail record: full name + realm.
-local function CharKey()
-    return (ns.Compat.PlayerFullName() or "?") .. "-" .. RealmKey()
-end
+local CharKey = ns.CharKey
 
 -- The name items marked for disenchanting are mailed to on this realm, or nil.
 function ns.GetDisenchanter()

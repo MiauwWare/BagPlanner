@@ -15,7 +15,7 @@
 --   set*           the mark set listed (ns.SellMarks / ns.DisenchantMarks / ns.BankMarks); or instead:
 --   collect(out)   fills out with the tab's own entries, in display order, and returns their total.
 --                  Item entries as below, plus note (grey text in place of the value); header rows:
---                  { header = true, text, value or note, tooltip (text) }.
+--                  { header = true, text, value or note, tooltip (text), indent (pixels, optional) }.
 --   count()        the number on the tab, or nil for none (default: the set's mark count)
 --   valueOf        function(entry) -> copper, or nil = unknown (shown as "?", not in the total).
 --                  entry has guid, link, itemID, count, bag, slot, inBags.
@@ -30,7 +30,8 @@
 --   onEntries(frame, entries, total)    after collecting, before the rows are drawn
 --   decorateRow(row, entry)             after a row is drawn (row:SetMarker(true) = gold bar)
 --   tooltipLines(entry, tooltip)        extra lines on an item's tooltip
---   onRightClick(entry)                 right-click on an item (default: unmark it, by the player)
+--   onRightClick(entry, button)         right-click on an item (default: unmark it, by the player);
+--                                       button = the row's item button (to anchor a menu)
 --   onHeaderClick(entry)                left-click on a header row
 --   coversList()   true = the tab shows its own widgets in place of the list (scroll area hidden)
 --
@@ -193,7 +194,7 @@ local function ItemOnClick(self, mouseButton)
         if mouseButton == "LeftButton" and current.onHeaderClick then current.onHeaderClick(e) end
     elseif mouseButton == "RightButton" then
         if current.onRightClick then
-            current.onRightClick(e)
+            current.onRightClick(e, self)
         else
             current.set:UnmarkByUser(e.guid) -- the list refreshes itself (OnMarksChanged)
         end
@@ -286,9 +287,10 @@ local function SetHeaderRow(row, e)
     row.Item.Text:SetAlpha(1)
     row.Item.Text:SetText(e.text)
     row.Item.entry = e
-    local room = ContentWidth() - 10 - row.Money:GetStringWidth()
+    local indent = e.indent or 0
+    local room = ContentWidth() - 10 - indent - row.Money:GetStringWidth()
     row.Item:ClearAllPoints()
-    row.Item:SetPoint("LEFT", row, "LEFT", 4, 0)
+    row.Item:SetPoint("LEFT", row, "LEFT", 4 + indent, 0)
     row.Item:SetWidth(max(10, min(row.Item.Text:GetStringWidth() + 2, room)))
     row:Show()
 end
