@@ -1,12 +1,15 @@
 -- BagPlanner: Auto-plan tab of the list window
 -- A live preview of what the rules (Planner.lua) do with the items in your bags, grouped:
+--   How it works: ...                              <- until the first Apply (or clicked away)
 --   No auction prices yet: ...                     <- notices, only when prices are missing
---   Sell (23)                         4g 12s      <- planned for sale, with the vendor value
---   Disenchant (3)                    ~2g 10s     <- planned for disenchanting (or mailing to the enchanter)
---   No longer planned (1)                         <- Auto-plan's own marks that Apply removes
---   Kept (41)                   click to show     <- folded; unfolded it lists the reasons:
---     Possible upgrade (6)           show         <-   one foldable group per reason
--- A gold bar marks the rows Apply changes. Footer: Rules (the rules in place of the list, drawn from
+--   [-][x] Sell (20 of 23)            4g 12s      <- planned for sale, with the vendor value
+--   [-][x] Disenchant (3)             ~2g 10s     <- planned for disenchanting (or mailing to the enchanter)
+--   [-] No longer planned (1)                     <- Auto-plan's own marks that Apply removes
+--   [+] Kept (41)                                 <- folded; unfolded it lists the reasons:
+--       [+] Possible upgrade (6)                  <-   one foldable group per reason
+-- Every group folds (+/-). Planned rows have a checkbox: untick = skipped for now (the row stays,
+-- faded, out of the totals and of Apply); a group's checkbox ticks / unticks all of it. A gold bar
+-- marks the rows Apply changes. Footer: Rules (the rules in place of the list, drawn from
 -- ns.PLAN_RULES like the settings page), Undo (the last Apply, while there is something to take back),
 -- Apply. Right-click an item: a menu to leave it out of the plan for now / this one for good / every
 -- copy on all characters (keep list), or to plan it again.
@@ -28,7 +31,7 @@ local OPEN_ALL_KEPT = 10 -- with this few kept items, their groups start unfolde
 local CoinText = (C_CurrencyInfo and C_CurrencyInfo.GetCoinTextureString) or GetCoinTextureString
 
 local plan              -- the plan shown (last refresh)
-local showKept = false  -- the Kept group unfolded
+local folded = { sell = false, disenchant = false, remove = false, kept = true } -- groups (this session)
 local openGroups = {}   -- [reason] = true / false: a Kept group unfolded / folded by the player
 local showRules = false -- the Rules view in place of the list
 local applyButton, undoButton, rulesButton, rulesScroll
@@ -59,8 +62,18 @@ local function Capitalized(text)
     return (text:gsub("^%l", string.upper))
 end
 
--- Lines at the top when the plan works without prices it would normally use.
+-- Lines at the top: how the tab works (until the first Apply), and when the plan works without prices
+-- it would normally use.
 local function AddNotices(out, stats)
+    if not ns.db.planHelpSeen then
+        out[#out + 1] = { header = true, kind = "intro", note = "got it",
+            text = "|cff80c0ffHow it works: untick what you want to keep, then Apply|r",
+            tooltip = "This list is what your rules would do with your bags. Nothing is marked until you click "
+                .. "Apply; your next vendor visit then sells, and the Disenchanting tab disenchants.\n\n"
+                .. "Untick an item to leave it out for now. Hover an item to see why it is planned or kept, "
+                .. "right-click it for more choices, and change what gets planned with Rules.\n\nClick to hide "
+                .. "this line." }
+    end
     if not ns.HasDisenchantPrices() then
         out[#out + 1] = { header = true, kind = "notice",
             text = WARN_COLOR .. "No prices: Auctionator isn't installed|r",
@@ -111,8 +124,8 @@ local function AddKeptGroups(out, kept)
         local open = openGroups[reason]
         if open == nil then open = openByDefault end
         out[#out + 1] = { header = true, kind = "keptGroup", reason = reason, open = open, indent = INDENT,
+            foldable = true, folded = not open,
             text = GROUP_COLOR .. Capitalized(reason) .. (" (%d)|r"):format(#list),
-            note = open and "hide" or "show",
             tooltip = "Click to show or hide these items. Hover an item to see why it is kept." }
         if open then
             for _, e in ipairs(list) do out[#out + 1] = e end
@@ -136,29 +149,40 @@ local function Collect(out)
         for _, e in ipairs(list) do out[#out + 1] = e end
     end
     if #plan.entries > 0 then AddNotices(out, plan.stats) end
-    if #sell > 0 then
-        out[#out + 1] = { header = true, text = ("Sell (%d)"):format(#sell), value = plan.sellValue,
-            tooltip = "Marked for sale: sold at your next vendor (Vendoring tab)." }
-        Add(sell)
+    -- A planned group: header (fold, checkbox for all of it, "n of m" when some are unticked), rows.
+    local function AddPlanned(key, list, value, label, tooltip)
+        if #list == 0 then return end
+        local guids, active = {}, 0
+        for _, e in ipairs(list) do
+            guids[#guids + 1] = e.guid
+            if not e.skipped then active = active + 1 end
+            e.dim = e.skipped
+        end
+        local count = active == #list and tostring(#list) or ("%d of %d"):format(active, #list)
+        out[#out + 1] = { header = true, kind = "group", key = key, foldable = true, folded = folded[key],
+            checkGroup = true, guids = guids, allChecked = active == #list, value = value,
+            text = label:format(count), tooltip = tooltip }
+        if not folded[key] then Add(list) end
     end
-    if #de > 0 then
-        local enchanter = ns.KnowsDisenchant()
-        out[#out + 1] = { header = true, value = plan.deValue,
-            text = (enchanter and "Disenchant (%d)" or "Disenchant: mail to your enchanter (%d)"):format(#de),
-            tooltip = enchanter and "Marked for disenchanting: the Disenchanting tab disenchants them one per click."
-                or "Marked for disenchanting: mailed to your enchanter from the Disenchanting tab or the mail window." }
-        Add(de)
-    end
+    AddPlanned("sell", sell, plan.sellValue, "Sell (%s)",
+        "Marked for sale when you click Apply: sold at your next vendor (Vendoring tab). Untick an item to "
+            .. "leave it out for now.")
+    local enchanter = ns.KnowsDisenchant()
+    AddPlanned("disenchant", de, plan.deValue, enchanter and "Disenchant (%s)" or "Disenchant: mail to your enchanter (%s)",
+        (enchanter and "Marked for disenchanting when you click Apply: the Disenchanting tab disenchants them one per click."
+            or "Marked for disenchanting when you click Apply: mailed to your enchanter from the Disenchanting tab or the mail window.")
+            .. " Untick an item to leave it out for now.")
     if #remove > 0 then
-        out[#out + 1] = { header = true, text = ("No longer planned (%d)"):format(#remove), note = "unmarked on Apply",
+        out[#out + 1] = { header = true, kind = "group", key = "remove", foldable = true, folded = folded.remove,
+            text = ("No longer planned (%d)"):format(#remove), note = "unmarked on Apply",
             tooltip = "Auto-plan marked these earlier, but the rules keep them now. Apply removes those marks." }
-        Add(remove)
+        if not folded.remove then Add(remove) end
     end
     if #kept > 0 then
-        out[#out + 1] = { header = true, kind = "kept", text = ("Kept (%d)"):format(#kept),
-            note = showKept and "click to hide" or "click to show",
+        out[#out + 1] = { header = true, kind = "group", key = "kept", foldable = true, folded = folded.kept,
+            text = ("Kept (%d)"):format(#kept),
             tooltip = "Items the rules keep, grouped by the reason. Right-click an item for more choices." }
-        if showKept then AddKeptGroups(out, kept) end
+        if not folded.kept then AddKeptGroups(out, kept) end
     end
     return plan.sellValue
 end
@@ -173,10 +197,16 @@ end
 local function TooltipLines(e, tooltip)
     tooltip:AddLine(" ")
     if e.action then
-        tooltip:AddLine(e.action == "sell" and "Auto-plan: sell" or (DE_COLOR .. "Auto-plan: disenchant|r"), 1, 0.82, 0)
+        tooltip:AddLine((e.action == "sell" and "Auto-plan: sell" or (DE_COLOR .. "Auto-plan: disenchant|r"))
+            .. (e.skipped and " (skipped for now)" or ""), 1, 0.82, 0)
         if e.detail then tooltip:AddLine(e.detail, 1, 1, 1, true) end
-        tooltip:AddLine(e.change == "add" and "Marked when you click Apply." or "Already marked by Auto-plan.",
-            0.6, 0.6, 0.6, true)
+        if e.skipped then
+            tooltip:AddLine("Not marked when you click Apply, until you log out. Tick it to plan it again.",
+                0.6, 0.6, 0.6, true)
+        else
+            tooltip:AddLine(e.change == "add" and "Marked when you click Apply." or "Already marked by Auto-plan.",
+                0.6, 0.6, 0.6, true)
+        end
     else
         tooltip:AddLine("Auto-plan: keep (" .. (e.note or "") .. ")", 1, 0.82, 0)
         if e.detail then tooltip:AddLine(e.detail, 1, 1, 1, true) end
@@ -186,14 +216,17 @@ local function TooltipLines(e, tooltip)
     end
     local Plan = ns.Plan
     local hint
-    if Plan.IsSkipped(e.guid) then
+    if Plan.IsKeptOne(e.guid) then
         hint = "Right-click: plan it again, or always keep it"
+    elseif e.skipped then
+        hint = "Right-click: keep this one, or always keep it"
     elseif Plan.IsKept(e.itemID) then
         hint = "Right-click: stop always keeping it"
     elseif e.mark and not e.auto then
         hint = "Right-click: always keep it"
     else
-        hint = "Right-click: skip it for now, keep this one, or always keep it"
+        hint = e.action and "Right-click: skip it for now, keep this one, or always keep it"
+            or "Right-click: keep this one, or always keep it"
     end
     tooltip:AddLine(hint, 0.6, 0.6, 0.6, true)
 end
@@ -208,7 +241,7 @@ local function OnRightClick(e, owner)
 
     if Plan.IsSkippedForNow(guid) then
         Add("Plan it again", function() Plan.Unskip(guid) end,
-            "You skipped it for now. Let Auto-plan plan it again right away.")
+            "You skipped it for now. Let Auto-plan plan it again right away (the same as ticking it).")
         Add("Keep this one", function() Plan.KeepThisOne(guid) end,
             "Keep this exact item (this stack) out of the plan on this character, also after you log out, "
                 .. "until you plan it again. Other copies are still planned.")
@@ -216,9 +249,11 @@ local function OnRightClick(e, owner)
         Add("Plan it again", function() Plan.Unskip(guid) end,
             "You kept this one. Let Auto-plan plan it again.")
     elseif not (e.mark and not e.auto) and not Plan.IsKept(itemID) then
-        Add("Skip for now", function() Plan.SkipForNow(guid) end,
-            "Leave this item out of the plan until you log out or reload. "
-                .. (e.auto and "Auto-plan's mark on it is removed now." or "Nothing is saved."))
+        if e.action then
+            Add("Skip for now", function() Plan.SkipForNow(guid) end,
+                "Leave this item out of the plan until you log out or reload (the same as unticking it). "
+                    .. (e.auto and "Auto-plan's mark on it is removed now." or "Nothing is saved."))
+        end
         Add("Keep this one", function() Plan.KeepThisOne(guid) end,
             "Keep this exact item (this stack) out of the plan on this character, until you plan it again. "
                 .. "Other copies are still planned." .. (e.auto and " Auto-plan's mark on it is removed now." or ""))
@@ -244,13 +279,43 @@ local function OnRightClick(e, owner)
 end
 
 local function OnHeaderClick(e)
-    if e.kind == "kept" then
-        showKept = not showKept
+    if e.kind == "group" then
+        folded[e.key] = not folded[e.key]
         window:Refresh()
     elseif e.kind == "keptGroup" then
         openGroups[e.reason] = not e.open
         window:Refresh()
+    elseif e.kind == "intro" then
+        ns.db.planHelpSeen = true
+        window:Refresh()
     end
+end
+
+-- Checkboxes: planned rows, and a planned group's header (all of it). Ticked = Apply acts on it.
+local function Checkable(e)
+    if e.header then return e.checkGroup == true end
+    return e.action ~= nil
+end
+
+local function IsChecked(e)
+    if e.header then return e.allChecked end
+    return not e.skipped
+end
+
+local function OnCheck(e, checked)
+    if e.header then
+        ns.Plan.SetSkippedForNow(e.guids, not checked)
+    else
+        ns.Plan.SetSkippedForNow({ e.guid }, not checked)
+    end
+end
+
+local function CheckTooltip(e)
+    if e.header then
+        return e.allChecked and "Untick to leave this whole group out of the plan for now."
+            or "Tick to plan the whole group again."
+    end
+    return e.skipped and "Tick to plan it again." or "Untick to leave it out of the plan for now (until you log out)."
 end
 
 -- Gold bar: Apply changes this row (marks it, or removes Auto-plan's mark).
@@ -373,7 +438,7 @@ local function RuleOnEnter(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:AddLine(rule.label, 1, 1, 1)
     if rule.tooltip then GameTooltip:AddLine(rule.tooltip, 0.8, 0.8, 0.8, true) end
-    if rule.type == "quality" then GameTooltip:AddLine("Click: higher, right-click: lower.", 0.6, 0.6, 0.6) end
+    if rule.type == "quality" then GameTooltip:AddLine("Click to choose.", 0.6, 0.6, 0.6) end
     GameTooltip:Show()
 end
 
@@ -400,12 +465,16 @@ StaticPopupDialogs["BAGPLANNER_CLEAR_KEEPLIST"] = {
 }
 
 -- A number box with its unit after it, its right edge (unit included) at x pixels left of anchor's
--- left edge (anchor = content: from its right edge). Returns the box.
+-- left edge, on the anchor's row (anchor = content: x from its right edge, at y). Returns the box.
 local function NumberBox(content, rule, anchor, x, y)
     local letters = #tostring(rule.max)
     local box = CreateFrame("EditBox", nil, content, "InputBoxTemplate")
     box:SetSize(letters <= 2 and 30 or 44, 20)
-    box:SetPoint("TOPRIGHT", anchor, anchor == content and "TOPRIGHT" or "TOPLEFT", -(x + 18), y)
+    if anchor == content then
+        box:SetPoint("TOPRIGHT", content, "TOPRIGHT", -(x + 18), y)
+    else
+        box:SetPoint("TOPRIGHT", anchor, "TOPLEFT", -(x + 18), 0) -- on the anchor's row
+    end
     box:SetAutoFocus(false)
     box:SetNumeric(true)
     box:SetMaxLetters(letters)
@@ -505,13 +574,16 @@ local function BuildRules(frame)
                 widget = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
                 widget:SetSize(96, 20)
                 widget:SetPoint("TOPRIGHT", content, "TOPRIGHT", -4, y)
-                widget:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-                widget:SetScript("OnClick", function(_, mouseButton)
-                    local v = (ns.db[rule.key] or 1) + (mouseButton == "RightButton" and -1 or 1)
-                    if v > ns.PLAN_QUALITY_MAX then v = ns.PLAN_QUALITY_MIN end
-                    if v < ns.PLAN_QUALITY_MIN then v = ns.PLAN_QUALITY_MAX end
-                    ns.db[rule.key] = v
-                    RulesChanged()
+                widget:SetScript("OnClick", function(self)
+                    local choices = {}
+                    for q = ns.PLAN_QUALITY_MIN, ns.PLAN_QUALITY_MAX do
+                        choices[#choices + 1] = { text = ns.PlanQualityText(q), checked = ns.db[rule.key] == q,
+                            func = function()
+                                ns.db[rule.key] = q
+                                RulesChanged()
+                            end }
+                    end
+                    Compat.ShowContextMenu(self, rule.label, choices)
                 end)
                 label:SetPoint("TOPLEFT", x + 26, y - 3)
                 label:SetPoint("RIGHT", widget, "LEFT", -6, 0)
@@ -630,6 +702,10 @@ window:AddTab({
     tooltipLines = TooltipLines,
     onRightClick = OnRightClick,
     onHeaderClick = OnHeaderClick,
+    checkable = Checkable,
+    isChecked = IsChecked,
+    onCheck = OnCheck,
+    checkTooltip = CheckTooltip,
     coversList = function() return showRules end,
 })
 

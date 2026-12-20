@@ -37,8 +37,9 @@ Alt-click for Banking, Shift-click for what's new, drag to move it.
 ## Auto-plan
 
 Open the **Auto-plan** tab (`/bplan plan`). It shows every item in your bags under **Sell**, **Disenchant**
-or **Kept**, each with the reason (hover an item for the details). Click **Apply** to mark the planned items,
-and your next vendor visit does the rest. Changed your mind? **Undo** takes the last Apply back.
+or **Kept**, each with the reason (hover an item for the details). Untick anything you want to keep this
+time, then click **Apply** to mark the rest; your next vendor visit does the rest. Changed your mind? **Undo**
+takes the last Apply back. Every group folds with its +/- button.
 
 **What it plans by default:**
 - Junk (grey items).
@@ -72,7 +73,7 @@ scan, the tab says so at the top.
 The *Kept* group lists these by reason: click it, then click a reason to see its items.
 
 **Leaving an item out:** right-click it on the tab.
-- **Skip for now:** just this item, until you log out.
+- **Skip for now:** just this item, until you log out (the same as unticking it).
 - **Keep this one:** just this item (this stack), on this character, until you plan it again.
 - **Always keep:** every copy, on all your characters (your keep list).
 

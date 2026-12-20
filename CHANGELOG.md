@@ -5,7 +5,7 @@
 ### New
 
 - **Leave an item out of Auto-plan for a while, not just forever.** Right-click an item on the *Auto-plan* tab:
-  - **Skip for now:** just this item, until you log out.
+  - **Skip for now:** just this item, until you log out (or simply untick it).
   - **Keep this one:** just this item (this stack), on this character, until you plan it again.
   - **Always keep:** every copy, on all your characters (your keep list, as before).
   - Auto-plan's mark on the item is removed right away, so it can't be sold by accident. **Plan it again** brings it back.
@@ -17,6 +17,11 @@
 
 ### Improved
 
+- **The Auto-plan tab is easier to use:**
+  - **Untick an item to leave it out** of the plan for now. It stays where it is, faded, and Apply skips it. Each group has a checkbox for all of its items, and its header says how many are ticked (*Sell (20 of 23)*).
+  - **Every group folds** with a +/- button.
+  - In the rules, **pick a quality from a menu** instead of clicking through them.
+  - A short **"how it works"** line for your first visit.
 - **The Kept group is sorted by reason**, e.g. *Possible upgrade (6)* or *Worth more on the auction house (4)*: click a reason to see its items.
 - **The Auto-plan tab tells you when prices are missing:** without Auctionator, before your first scan, or when disenchant planning is off on the character.
 - **The auction house check counts the 5% auction house cut**, so an item that would earn less there after the fee is sold instead.
