@@ -72,9 +72,10 @@ ns.DEFAULTS = {
     minimapAngle = 225, -- degrees around the minimap
     listWindow = {},    -- list window: point, relPoint, x, y, height
     listTab = "sell",   -- list window tab last shown: "sell", "disenchant", "bank" or "plan"
-    showWhatsNew = false,   -- opt-in: open the What's new window once after an update (else a chat line)
-    changelogWindow = {},   -- What's new window: point, relPoint, x, y, height
+    showWhatsNew = true,    -- open the What's new window once after an update (off: a chat line)
+    changelogWindow = {},   -- What's new window: point, relPoint, x, y, tall (height, once resized)
     -- lastSeenVersion (no default): the addon version the player last logged in with
+    -- whatsNewTurnedOn (no default): showWhatsNew was turned on once, for everyone
 }
 
 ns.CHAR_DEFAULTS = {
@@ -531,6 +532,9 @@ ns.RegisterEvent("ADDON_LOADED", function(_, name)
     ImportOldName()
     ns.isNewInstall = BagPlannerDB == nil -- no "what's new" on a first install
     BagPlannerDB = ApplyDefaults(BagPlannerDB or {}, ns.DEFAULTS)
+    -- showWhatsNew was off by default at first, and that "off" is saved for everyone who has the addon.
+    -- Turn it on once; a player who turns it off after this keeps it off.
+    if not BagPlannerDB.whatsNewTurnedOn then BagPlannerDB.whatsNewTurnedOn, BagPlannerDB.showWhatsNew = true, true end
     -- One-time: move pre-release installs off the old default (ALT-J) and off mouse buttons, which
     -- cannot work over bag slots.
     BagPlannerDB.deListWindow = nil -- the disenchant list became a tab of the list window

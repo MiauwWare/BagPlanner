@@ -144,7 +144,7 @@ would never reach GitHub, and nothing would be published.
    and Retail, and the changelog is shown. Files can take a few minutes to be approved and appear.
 3. GitHub → **Releases**: a release for the tag with the zip.
 4. Optional: install the CurseForge zip in a clean AddOns folder and log in. The version in game (and in
-   the What's new window, "Installed:") must be the tag.
+   the What's new window, All versions > "Installed:") must be the tag.
 
 After the release, new work goes under a fresh `## Unreleased` heading at the top of `CHANGELOG.md`.
 

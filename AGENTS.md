@@ -400,7 +400,7 @@ still be on VendorPlanner data:
 | `PlanList.lua` | Auto-plan tab (requirements 23, 27, 28): uses the list window's `collect` / header rows (indent) / `coversList` hooks; notices, Kept groups, right-click menu, Undo button; Rules view built from `ns.PLAN_RULES` plus the "Left out of the plan" block; popup `BAGPLANNER_CLEAR_KEEPLIST`; `ns.TogglePlanList`. |
 | `Minimap.lua` | Minimap button (`ns.UpdateMinimapButton`): left = list window (last tab), Ctrl = Disenchanting tab (shown when planning is on), Alt = Banking tab, right = settings, Shift = what's new, drag = `db.minimapAngle`. |
 | `ChangelogData.lua` | **GENERATED** from `CHANGELOG.md` by `tools/make_changelog.py`. Never edit by hand. |
-| `Changelog.lua` | What's new window (`ns.ShowChangelog/ToggleChangelog`): version list left, notes right; after an update: one chat line, or the window if the user opted in (`showWhatsNew`, default **off** by user choice; `db.lastSeenVersion`). |
+| `Changelog.lua` | What's new window (`ns.ShowChangelog/ToggleChangelog`): one line per change, details (and picture) on click, everything since the player's last version merged after an update; "All versions" is one list, indented by major > minor > patches; the same file in all of Miauwware's addons except `COMMAND`; after an update it opens once, or one chat line if `showWhatsNew` is off (default **on** by user choice; turned on once for existing players, `whatsNewTurnedOn`; `db.lastSeenVersion`). |
 | `Settings.xml` / `Settings.lua` | Row templates + mixins, settings category + its pages (Vendoring, Disenchanting, Banking), `ns.OpenSettings`. |
 | `.pkgmeta`, `.github/workflows/release.yml`, `CHANGELOG.md`, `RELEASING.md` | CurseForge packaging/release (how-to: `RELEASING.md`). |
 | `tools/make_logo.py` | Dependency-free logo generator (SDF shapes, writes PNG/TGA by hand). Edit the design there and rerun `python tools/make_logo.py`; never hand-edit the outputs. |
@@ -417,7 +417,7 @@ Shared state lives on the addon namespace `ns`; `_G.BagPlanner` exposes the `VP`
 
 - `BagPlannerDB` (account): `keybind` (string, `""` = disabled), `deKeybind`, `bankKeybind`, `autoSell`, `announce`, `sellTradeable`, `autoDeposit`, `announceDeposit`, `showOverlay`, `showHint`, `showAdvice`, `showBreakdown`, the Auto-plan rules (`plan*`, see `ns.DEFAULTS` / requirement 24; `planKeepList[itemID]`), `planReagents` (`[charKey][profession][itemID] = true`, requirement 29), `showMinimap`, `showWhatsNew`, `deMailTo` (`[realm] = name`);
   data: `deMailed` (`[guid] = { itemID, link, to, from, at }`, items mailed for disenchanting, on their way);
-  UI state (no settings row): `planHelpSeen` (Auto-plan's "how it works" line dismissed), `minimapAngle`, `listWindow`, `listTab` (`"sell"`/`"disenchant"`/`"bank"`/`"plan"`), `changelogWindow`, `lastSeenVersion`.
+  UI state (no settings row): `planHelpSeen` (Auto-plan's "how it works" line dismissed), `minimapAngle`, `listWindow`, `listTab` (`"sell"`/`"disenchant"`/`"bank"`/`"plan"`), `changelogWindow`, `lastSeenVersion`, `whatsNewTurnedOn`.
 - `BagPlannerCharDB` (per character): `marks[guid]` (for sale), `deMarks[guid]` (for disenchanting) and
   `bankMarks[guid]` (for the bank), all `{ itemID, link, count, markedAt, auto }` (`auto` = Auto-plan's mark); `planSkip[guid] = time`; `disenchant` (nil = automatic, else `"all"`/`"tradable"`/`"off"`, see requirement 9).
   `link`/`count` are display-only (refreshed when listing/selling/depositing); the GUID key is the source of truth.
@@ -447,7 +447,11 @@ script's docstring): `## vX.Y.Z (date)`, `### New/Improved/Fixed/Removed` (color
 (2-space nesting), paragraphs, `**bold**`, `` `code` ``. New work goes under `## Unreleased` (shown only in
 dev checkouts, as "In development"). Always regenerate after editing (`python tools/make_changelog.py`).
 Data is wrapped in `ns.GetChangelogData()`, so nothing is built until the window opens; the window only
-renders the selected version from pooled font strings.
+renders what it shows, from pooled regions.
+
+Each note is one line in the window: `- **Name.** One short sentence.` Everything after that sentence, and nested
+bullets, show when the player opens the line; end them with `Where: ...`. Pictures are optional:
+`media/whats-new/<name-in-lower-case-with-dashes>.jpg`, 512x256 or 1024x512; icons for new features: `tools/whats_new_icons.json`.
 
 ## Conventions
 

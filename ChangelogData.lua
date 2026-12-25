@@ -3,140 +3,275 @@
 local _, ns = ...
 
 -- Wrapped in a function: these tables are only built when the What's new window first opens.
--- Newest first. Blocks: { "h", title } | { "li", level, text } | { "p", text }.
+-- Newest first. Items: name (may be missing), line (its one sentence), more (details), icon, picture.
 function ns.GetChangelogData()
 	return {
-		{ version = "v1.8.0", date = "2026-12-20", blocks = {
-			{ "h", "New" },
-			{ "li", 1, "|cffffd100Leave an item out of Auto-plan for a while, not just forever.|r Right-click an item on the Auto-plan tab:" },
-			{ "li", 2, "|cffffd100Skip for now:|r just this item, until you log out (or simply untick it)." },
-			{ "li", 2, "|cffffd100Keep this one:|r just this item (this stack), on this character, until you plan it again." },
-			{ "li", 2, "|cffffd100Always keep:|r every copy, on all your characters (your keep list, as before)." },
-			{ "li", 2, "Auto-plan's mark on the item is removed right away, so it can't be sold by accident. |cffffd100Plan it again|r brings it back." },
-			{ "li", 1, "|cffffd100Undo.|r Changed your mind after clicking Apply? The new |cffffd100Undo|r button (or |cff8fd3ff/bplan plan undo|r) takes the last Apply back." },
-			{ "li", 1, "|cffffd100Materials your professions use are kept.|r Open each of your profession windows once, and Auto-plan keeps the thread, cloth, herbs and other materials your recipes need. Materials your other characters on the realm use are kept too, so you can mail them over." },
-			{ "li", 1, "|cffffd100Items you can open are kept:|r clams, bags of loot and locked boxes are no longer sold unopened." },
-			{ "li", 1, "|cffffd100A minimum auction house profit.|r Next to Worth more from (% of vendor price), a new rule with gold and silver boxes: an item is kept for the auction house only when it also earns at least that much more there, for the whole stack. Smaller gains are sold or disenchanted instead. Off by default." },
-			{ "li", 1, "|cffffd100A limit for selling at the vendor by itself.|r With Auto-plan my bags when I open a vendor on, items worth more than the limit you set aren't sold there: they wait for you on the Auto-plan tab." },
-			{ "h", "Improved" },
-			{ "li", 1, "|cffffd100The Auto-plan tab is easier to use:|r" },
-			{ "li", 2, "|cffffd100Untick an item to leave it out|r of the plan for now. It stays where it is, faded, and Apply skips it. Each group has a checkbox for all of its items, and its header says how many are ticked (Sell (20 of 23))." },
-			{ "li", 2, "|cffffd100Every group folds|r with a +/- button." },
-			{ "li", 2, "In the rules, |cffffd100pick a quality from a menu|r instead of clicking through them." },
-			{ "li", 2, "A short |cffffd100\"how it works\"|r line for your first visit." },
-			{ "li", 1, "|cffffd100The Kept group is sorted by reason|r, e.g. Possible upgrade (6) or Worth more on the auction house (4): click a reason to see its items." },
-			{ "li", 1, "|cffffd100The Auto-plan tab tells you when prices are missing:|r without Auctionator, before your first scan, or when disenchant planning is off on the character." },
-			{ "li", 1, "|cffffd100The auction house check counts the 5% auction house cut|r, so an item that would earn less there after the fee is sold instead." },
-			{ "h", "Fixed" },
-			{ "li", 1, "|cffffd100Auto-plan now disenchants gear the auction house check used to keep.|r Gear was kept as soon as the auction house paid 200% of the vendor price, even when disenchanting paid much more. The auction house price is now compared with whatever pays more, a vendor or disenchanting." },
-			{ "li", 1, "|cffffd100Possible upgrades no longer include lighter armor.|r A warrior in mail no longer keeps every cloth or leather piece with a higher item level." },
-		} },
-		{ version = "v1.7.0", date = "2026-12-19", blocks = {
-			{ "h", "New" },
-			{ "li", 1, "|cffffd100Auto-plan: let BagPlanner plan your bags for you.|r The new Auto-plan tab of the BagPlanner window shows what your rules do with every item in your bags: what gets sold, what gets disenchanted, and what is kept, each with the reason. Click |cffffd100Apply|r and the items are marked; your next vendor visit does the rest. Also: |cff8fd3ff/bplan plan|r." },
-			{ "li", 2, "|cffffd100Rules you can set|r (the tab's Rules button, or the new Auto-plan page of the settings): junk, gear (sold or disenchanted, whichever earns more, up to Rare), materials and other items (sold unless the auction house pays at least 200% of the vendor price), consumables and recipes (off by default)." },
-			{ "li", 2, "|cffffd100What you want to keep stays kept:|r items you marked yourself, items in an equipment set, possible upgrades, quest items, your hearthstone and profession tools, and anything on your |cffffd100keep list|r. Right-click an item on the tab to always keep it." },
-			{ "li", 2, "|cffffd100Auto-plan cleans up after itself.|r Change a rule and Apply again: its old marks that no longer fit are removed. Remove one of its marks yourself and it leaves that item alone." },
-			{ "li", 2, "Fully hands-off: turn on Auto-plan my bags when I open a vendor." },
-			{ "h", "Improved" },
-			{ "li", 1, "|cffffd100Soulbound items get advice on your other characters too.|r With Tradable items only (the default on characters that don't know Enchanting), a soulbound weapon or armor piece in your bags now says Best: Vendor (soulbound): that character can't disenchant it or mail it to your enchanter. Auto-plan marks those for sale. The disenchant key and the breakdown still skip them." },
-		} },
-		{ version = "v1.6.3", date = "2026-12-13", blocks = {
-			{ "h", "Improved" },
-			{ "li", 1, "|cffffd100Marked items you can still trade|r with your group (loot trade timer) are no longer just skipped at the vendor. BagPlanner now asks you with a popup for each one: |cffffd100Sell|r sells it, |cffffd100Keep|r leaves it marked for later." },
-			{ "li", 2, "Don't want to be asked? Turn on Sell tradeable items without asking on the Vendoring page of the settings, and they are sold like any other marked item." },
-			{ "li", 2, "Items you can still return for a refund are still never sold automatically." },
-		} },
-		{ version = "v1.6.2", date = "2026-12-13", blocks = {
-			{ "h", "Fixed" },
-			{ "li", 1, "The |cffffd100mail to your disenchanter|r button below the mail window is smaller and no longer covers the Inbox / Send Mail tabs. A long name is shortened; hover the button to see it in full." },
-		} },
-		{ version = "v1.6.1", date = "2026-12-11", blocks = {
-			{ "h", "Fixed" },
-			{ "li", 1, "|cffffd100WoW Forever names with a surname|r now work for mailing to your disenchanter. The space between the first name and the surname was removed when you typed the name, so the mail went nowhere; type the full name, e.g. |cff8fd3ff/bplan mailto Vystery Smith|r. If you set your disenchanter in 1.6.0, BagPlanner asks you once at login to set it again." },
-			{ "li", 1, "Your own characters that share a first name are now told apart: mailing to the character you are playing is refused again, and items mailed between two characters with the same first name are marked for disenchanting when they arrive." },
-		} },
-		{ version = "v1.6.0", date = "2026-12-11", blocks = {
-			{ "h", "New" },
-			{ "li", 1, "|cffffd100Mail your disenchanting to your enchanter.|r On a character that can't disenchant, items you mark with the disenchant key (default |cff8fd3ffX|r) are now for mailing to the character that disenchants for you." },
-			{ "li", 2, "Type your disenchanter's name on the Disenchanting page of the settings, or with |cff8fd3ff/bplan mailto Name|r. It is saved per realm, for all your characters there." },
-			{ "li", 2, "At a mailbox, open the |cffffd100Send Mail|r tab and click the button below the mail window (or the button on the Disenchanting tab, or type |cff8fd3ff/bplan mail|r). Every marked item that can be mailed goes out, up to 12 per mail, and its mark is removed." },
-			{ "li", 2, "When your disenchanter takes them out of the mail, they are |cffffd100marked for disenchanting|r there by themselves, ready for the Disenchanting tab's one-click button." },
-			{ "h", "Improved" },
-			{ "li", 1, "|cffffd100Disenchant planning has three choices|r per character instead of on/off: All items, Tradable items only or Off. With Tradable items only, the vendor-or-disenchant advice and the breakdown only show on items this character can mail (not soulbound), and soulbound items can't be marked: perfect for seeing what is worth sending to your enchanter." },
-			{ "li", 2, "Characters that know Enchanting start on All items, all your other characters on Tradable items only. Pick Off to hide it all." },
-		} },
-		{ version = "v1.5.0", date = "2026-12-10", blocks = {
-			{ "h", "New" },
-			{ "li", 1, "|cffffd100Bank planning.|r Hover an item in your bags and press the bank key (default |cff8fd3ffN|r) to mark it for the bank. It gets a purse icon in your bags and in Baganator. The next time you open your bank, every marked item is put in by itself, and its mark is removed." },
-			{ "li", 2, "Items you mark while your bank is open go in right away." },
-			{ "li", 2, "Marked items go into your character's own bank (on Retail: not the warband bank), onto a matching stack where they fit." },
-			{ "li", 2, "If your bank is full, the items stay in your bags, still marked, and you get a chat note." },
-			{ "li", 2, "|cffffd100Banking tab|r in the BagPlanner window (Alt-click the minimap button, or |cff8fd3ff/bplan bank|r): every item marked for the bank, with a |cffffd100Deposit|r button for when auto-deposit is off. |cff8fd3ff/bplan deposit|r does the same at the bank." },
-			{ "li", 2, "Marking an item for the bank removes its mark for sale or for disenchanting, and the other way around." },
-			{ "li", 2, "If |cff8fd3ffN|r is already one of your BagPlanner keys, the bank key starts unbound: pick one in the settings." },
-			{ "h", "Improved" },
-			{ "li", 1, "|cffffd100The settings are split into pages.|r The general options stay on the BagPlanner page; Vendoring, Disenchanting and Banking each have their own page below it in the AddOns list. The Options search box still finds every option." },
-			{ "li", 1, "The BagPlanner window grows a little wider when its tabs need the room." },
-		} },
-		{ version = "v1.4.1", date = "2026-12-07", blocks = {
-			{ "h", "Fixed" },
-			{ "li", 1, "The disenchant breakdown and the vendor-or-disenchant advice now show on |cffffd100every|r item tooltip, not only on items in your bags and quest rewards: the trade window (yours and the other player's items), profession windows, the loot window, mail, merchants, your equipped items, chat links and more." },
-		} },
-		{ version = "v1.4.0", date = "2026-12-06", blocks = {
-			{ "h", "Improved" },
-			{ "li", 1, "|cff8fd3ff/bplan|r now opens the |cffffd100BagPlanner window|r. Use |cff8fd3ff/bplan settings|r to open the settings." },
-		} },
-		{ version = "v1.3.1", date = "2026-12-05", blocks = {
-			{ "h", "Improved" },
-			{ "li", 1, "|cffffd100Quest rewards|r now show the disenchant breakdown and the vendor-or-disenchant advice too, in the quest giver window and in your quest log, so you can see which reward is worth more before you pick one." },
-		} },
-		{ version = "v1.3.0", date = "2026-12-05", blocks = {
-			{ "p", "|cffffd100VendorPlanner is now BagPlanner|r, since it plans more than vendor trips. Your marks and settings come along by themselves. The slash command is now |cff8fd3ff/bplan|r (or |cff8fd3ff/bagplanner|r); |cff8fd3ff/vplan|r is gone. A small VendorPlanner (now BagPlanner) entry stays in your AddOns list to keep the old data loadable: leave it enabled." },
-			{ "h", "New" },
-			{ "li", 1, "|cffffd100Disenchant planning|r for enchanters. On by default for characters that know Enchanting; turn it on or off per character in the settings." },
-			{ "li", 2, "Hover an item in your bags and press the disenchant key (default |cff8fd3ffX|r) to mark it for disenchanting. It gets the Disenchant icon in your bags and in Baganator. Marking an item for disenchanting removes its mark for sale, and the other way around." },
-			{ "li", 2, "|cffffd100Vendor or disenchant?|r Disenchantable items in your bags get a tooltip line saying which earns more. Disenchant values come from Auctionator's latest auction house scan." },
-			{ "li", 2, "|cffffd100What does it disenchant into?|r The tooltip of a disenchantable item in your bags lists the materials it can give, how many, the chance of each, what each is worth on average, and the expected disenchant value. Needs Auctionator." },
-			{ "li", 2, "|cffffd100Disenchanting tab|r (Ctrl-click the minimap button, or |cff8fd3ff/bplan disenchant|r): every marked item with its estimated disenchant value. Its button disenchants them one per click and shows which item is next." },
-			{ "li", 2, "Items that turn out not to be disenchantable (or need a higher Enchanting skill) are skipped with a chat note and stay marked." },
-			{ "li", 2, "Once you have used the Disenchanting tab, the BagPlanner window closes when combat starts and comes back afterwards." },
-			{ "h", "Improved" },
-			{ "li", 1, "|cffffd100One BagPlanner window|r with a |cffffd100Vendoring|r and a |cffffd100Disenchanting|r tab, each showing how many items are marked. Left-click the minimap button to open it on the tab you used last." },
-			{ "li", 1, "The BagPlanner and What's new windows have a fresh, modern look." },
-			{ "li", 1, "|cff8fd3ff/bplan prune|r and |cff8fd3ff/bplan clear|r now include disenchant marks." },
-			{ "h", "Removed" },
-			{ "li", 1, "The List in chat button in the settings and the |cff8fd3fflist|r slash command. The BagPlanner window shows every marked item (|cff8fd3ff/bplan window|r)." },
-		} },
-		{ version = "v1.2.0", date = "2026-12-02", blocks = {
-			{ "h", "New" },
-			{ "li", 1, "|cffffd100Retail support.|r VendorPlanner now works on Retail as well as WoW Forever, from the same download." },
-			{ "li", 2, "Marked items in your reagent bag are sold too." },
-			{ "li", 2, "The coin icon also shows in Retail's combined bags view." },
-			{ "h", "Fixed" },
-			{ "li", 1, "|cff8fd3ff/vplan prune|r at the bank no longer removes marks from items stored in your bank tabs." },
-			{ "li", 1, "Items the vendor would ask you to confirm (still refundable or still tradeable) are no longer sent to the vendor over and over. They stay marked and you get a chat note." },
-		} },
-		{ version = "v1.1.0", date = "2026-12-02", blocks = {
-			{ "h", "New" },
-			{ "li", 1, "|cffffd100Minimap button|r: left-click opens the sell list, right-click opens the settings, Shift-click shows what's new, drag to move it. Can be hidden in the settings." },
-			{ "li", 1, "|cffffd100Sell list window|r (left-click the minimap button or |cff8fd3ff/vplan window|r): every marked item with its icon, stack size and vendor value, plus the total." },
-			{ "li", 2, "Resize it vertically; it remembers its size and position." },
-			{ "li", 2, "Hover an item for its tooltip. Right-click it (or press your key while hovering) to remove it from the list." },
-			{ "li", 1, "|cffffd100What's new window|r (|cff8fd3ff/vplan changelog|r, Shift-click the minimap button, or the settings): the changes of this and every earlier version." },
-			{ "li", 2, "After an update you get one chat line. Turn on \"Show what's new after an update\" to have the window open by itself instead." },
-			{ "h", "Fixed" },
-			{ "li", 1, "Selling many marked items at once no longer leaves some behind: items the vendor did not take are retried until everything marked is sold." },
-			{ "li", 1, "Removed the small hitch when marking an item, most noticeable with Baganator's category view." },
-		} },
-		{ version = "v1.0.0", date = "2026-12-01", blocks = {
-			{ "li", 1, "First release." },
-			{ "li", 1, "Hover an item in your bags and press the keybind (default |cff8fd3ffV|r, for Vendor; only active while hovering a bag item) to mark it for sale." },
-			{ "li", 1, "Marked items are sold automatically at the next vendor, then forgotten." },
-			{ "li", 1, "Marks are per item / per stack and survive reloads and restarts." },
-			{ "li", 1, "Searchable options under Esc > Options > AddOns > VendorPlanner." },
-			{ "li", 1, "Coin icon on marked items in the default bags and in Baganator." },
-			{ "p", "Made with love by Miauwware." },
-		} },
+		{ version = "Unreleased", date = nil,
+			sections = {
+				{ title = "Improved", items = {
+					{ name = "A new What's new window", line = "It shows the changes at a glance and opens by itself after an update.", more = {
+						"Click a line to read more about it.",
+						"The \"All versions\" button takes you to the notes of any earlier version.",
+						"It is now on for everyone. To turn it off, untick \"Show this after an update\" at the bottom of the window. It then stays off.",
+					} },
+				} },
+			} },
+		{ version = "v1.8.0", date = "2026-12-20",
+			sections = {
+				{ title = "New", items = {
+					{ name = "Leave an item out of Auto-plan for a while", line = "Not just forever: right-click an item on the Auto-plan tab.", icon = 136106, more = {
+						"|cffffd100Skip for now:|r just this item, until you log out (or simply untick it).",
+						"|cffffd100Keep this one:|r just this item (this stack), on this character, until you plan it again.",
+						"|cffffd100Always keep:|r every copy, on all your characters (your keep list, as before).",
+						"Auto-plan's mark on the item is removed right away, so it can't be sold by accident. |cffffd100Plan it again|r brings it back.",
+					} },
+					{ name = "Undo", line = "Changed your mind after clicking Apply? The new |cffffd100Undo|r button takes it back.", icon = 135860, more = {
+						"|cff8fd3ff/bplan plan undo|r does the same for the last Apply.",
+					} },
+					{ name = "Materials your professions use are kept", line = "Open each of your profession windows once, and Auto-plan knows what you need.", icon = 132889, more = {
+						"It keeps the thread, cloth, herbs and other materials your recipes need.",
+						"Materials your other characters on the realm use are kept too, so you can mail them over.",
+					} },
+					{ name = "Items you can open are kept", line = "Clams, bags of loot and locked boxes are no longer sold unopened.", icon = 132594 },
+					{ name = "A minimum auction house profit", line = "Set how much more an item must earn at the auction house to be kept.", icon = 133785, more = {
+						"This comes on top of the percentage, and counts for the whole stack. Smaller gains are sold or disenchanted instead.",
+						"Off by default.",
+						"Where: the gold and silver boxes next to Worth more from (% of vendor price) in the rules.",
+					} },
+					{ name = "A limit for selling at the vendor by itself", line = "Items worth more than the limit you set wait for you on the Auto-plan tab.", icon = 133784, more = {
+						"This is for when Auto-plan my bags when I open a vendor is on: those items aren't sold there.",
+					} },
+				} },
+				{ title = "Improved", items = {
+					{ name = "The Auto-plan tab is easier to use", line = "Untick items to leave them out, fold groups, and pick a quality from a menu.", more = {
+						"|cffffd100Untick an item to leave it out|r of the plan for now. It stays where it is, faded, and Apply skips it.",
+						"Each group has a checkbox for all of its items, and its header says how many are ticked (Sell (20 of 23)).",
+						"|cffffd100Every group folds|r with a +/- button.",
+						"In the rules, |cffffd100pick a quality from a menu|r instead of clicking through them.",
+						"A short |cffffd100\"how it works\"|r line for your first visit.",
+					} },
+					{ name = "The Kept group is sorted by reason", line = "Click a reason to see its items.", more = {
+						"For example Possible upgrade (6) or Worth more on the auction house (4).",
+					} },
+					{ name = "A note when prices are missing", line = "The Auto-plan tab now tells you.", more = {
+						"Prices are missing without Auctionator, before your first scan, or when disenchant planning is off on the character.",
+					} },
+					{ name = "The auction house cut counts", line = "An item that would earn less there after the 5% fee is sold instead." },
+				} },
+				{ title = "Fixed", items = {
+					{ name = "Auto-plan now disenchants gear it used to keep", line = "The auction house price is compared with whatever pays more, a vendor or disenchanting.", more = {
+						"Gear was kept as soon as the auction house paid 200% of the vendor price, even when disenchanting paid much more.",
+					} },
+					{ name = "Possible upgrades no longer include lighter armor", line = "A warrior in mail no longer keeps every cloth or leather piece with a higher item level." },
+				} },
+			} },
+		{ version = "v1.7.0", date = "2026-12-19",
+			sections = {
+				{ title = "New", items = {
+					{ name = "Auto-plan", line = "Let BagPlanner plan your bags: what to sell, what to disenchant and what to keep.", icon = 134327, more = {
+						"The tab shows what your rules do with every item in your bags, each with the reason. Click |cffffd100Apply|r and the items are marked; your next vendor visit does the rest.",
+						"|cffffd100Rules you can set|r (the tab's Rules button, or the new Auto-plan page of the settings): junk, gear (sold or disenchanted, whichever earns more, up to Rare), materials and other items (sold unless the auction house pays at least 200% of the vendor price), consumables and recipes (off by default).",
+						"|cffffd100What you want to keep stays kept:|r items you marked yourself, items in an equipment set, possible upgrades, quest items, your hearthstone and profession tools, and anything on your |cffffd100keep list|r. Right-click an item on the tab to always keep it.",
+						"|cffffd100Auto-plan cleans up after itself.|r Change a rule and Apply again: its old marks that no longer fit are removed. Remove one of its marks yourself and it leaves that item alone.",
+						"Fully hands-off: turn on Auto-plan my bags when I open a vendor.",
+						"Where: the new Auto-plan tab of the BagPlanner window, or |cff8fd3ff/bplan plan|r.",
+					} },
+				} },
+				{ title = "Improved", items = {
+					{ name = "Advice for soulbound items on your other characters", line = "They now say Best: Vendor (soulbound).", more = {
+						"This is for weapons and armor in your bags with Tradable items only (the default on characters that don't know Enchanting): that character can't disenchant them or mail them to your enchanter.",
+						"Auto-plan marks those for sale. The disenchant key and the breakdown still skip them.",
+					} },
+				} },
+			} },
+		{ version = "v1.6.3", date = "2026-12-13",
+			sections = {
+				{ title = "Improved", items = {
+					{ name = "Marked items you can still trade", line = "At the vendor, a popup now asks you about each one instead of just skipping it.", more = {
+						"These are items you can still trade with your group (loot trade timer).",
+						"|cffffd100Sell|r sells it, |cffffd100Keep|r leaves it marked for later.",
+						"Don't want to be asked? Turn on Sell tradeable items without asking on the Vendoring page of the settings, and they are sold like any other marked item.",
+						"Items you can still return for a refund are still never sold automatically.",
+					} },
+				} },
+			} },
+		{ version = "v1.6.2", date = "2026-12-13",
+			sections = {
+				{ title = "Fixed", items = {
+					{ name = "The mail button no longer covers the mail tabs", line = "The |cffffd100mail to your disenchanter|r button is smaller.", more = {
+						"It is below the mail window, and covered the Inbox / Send Mail tabs.",
+						"A long name is shortened; hover the button to see it in full.",
+					} },
+				} },
+			} },
+		{ version = "v1.6.1", date = "2026-12-11",
+			sections = {
+				{ title = "Fixed", items = {
+					{ name = "WoW Forever names with a surname", line = "Mailing to your disenchanter now works with them.", more = {
+						"The space between the first name and the surname was removed when you typed the name, so the mail went nowhere.",
+						"Type the full name, e.g. |cff8fd3ff/bplan mailto Vystery Smith|r. If you set your disenchanter in 1.6.0, BagPlanner asks you once at login to set it again.",
+					} },
+					{ name = "Characters with the same first name", line = "Your own characters that share one are now told apart.", more = {
+						"Mailing to the character you are playing is refused again.",
+						"Items mailed between two characters with the same first name are marked for disenchanting when they arrive.",
+					} },
+				} },
+			} },
+		{ version = "v1.6.0", date = "2026-12-11",
+			sections = {
+				{ title = "New", items = {
+					{ name = "Mail your disenchanting to your enchanter", line = "On a character that can't disenchant, mark items to mail to the one that can.", icon = 133471, more = {
+						"Mark them with the disenchant key (default |cff8fd3ffX|r).",
+						"Type your disenchanter's name on the Disenchanting page of the settings, or with |cff8fd3ff/bplan mailto Name|r. It is saved per realm, for all your characters there.",
+						"At a mailbox, open the |cffffd100Send Mail|r tab and click the button below the mail window (or the button on the Disenchanting tab, or type |cff8fd3ff/bplan mail|r). Every marked item that can be mailed goes out, up to 12 per mail, and its mark is removed.",
+						"When your disenchanter takes them out of the mail, they are |cffffd100marked for disenchanting|r there by themselves, ready for the Disenchanting tab's one-click button.",
+					} },
+				} },
+				{ title = "Improved", items = {
+					{ name = "Disenchant planning has three choices", line = "Pick All items, Tradable items only or Off per character, instead of on/off.", more = {
+						"With Tradable items only, the vendor-or-disenchant advice and the breakdown only show on items this character can mail (not soulbound), and soulbound items can't be marked: perfect for seeing what is worth sending to your enchanter.",
+						"Characters that know Enchanting start on All items, all your other characters on Tradable items only. Pick Off to hide it all.",
+					} },
+				} },
+			} },
+		{ version = "v1.5.0", date = "2026-12-10",
+			sections = {
+				{ title = "New", items = {
+					{ name = "Bank planning", line = "Mark items for the bank, and they are put in by themselves the next time you open it.", icon = 133639, more = {
+						"Hover an item in your bags and press the bank key (default |cff8fd3ffN|r). It gets a purse icon in your bags and in Baganator. Once it is in the bank, its mark is removed.",
+						"Items you mark while your bank is open go in right away.",
+						"Marked items go into your character's own bank (on Retail: not the warband bank), onto a matching stack where they fit.",
+						"If your bank is full, the items stay in your bags, still marked, and you get a chat note.",
+						"Marking an item for the bank removes its mark for sale or for disenchanting, and the other way around.",
+						"If |cff8fd3ffN|r is already one of your BagPlanner keys, the bank key starts unbound: pick one in the settings.",
+					} },
+					{ name = "Banking tab", line = "It shows every item marked for the bank in the BagPlanner window.", icon = 132594, more = {
+						"It has a |cffffd100Deposit|r button for when auto-deposit is off. |cff8fd3ff/bplan deposit|r does the same at the bank.",
+						"Where: Alt-click the minimap button, or |cff8fd3ff/bplan bank|r.",
+					} },
+				} },
+				{ title = "Improved", items = {
+					{ name = "The settings are split into pages", line = "Vendoring, Disenchanting and Banking each have their own.", more = {
+						"They are below the BagPlanner page in the AddOns list. The general options stay on the BagPlanner page.",
+						"The Options search box still finds every option.",
+					} },
+					{ name = "Room for the tabs", line = "The BagPlanner window grows a little wider when its tabs need it." },
+				} },
+			} },
+		{ version = "v1.4.1", date = "2026-12-07",
+			sections = {
+				{ title = "Fixed", items = {
+					{ name = "Disenchant advice on every item tooltip", line = "It no longer shows only on items in your bags and quest rewards.", more = {
+						"This goes for the disenchant breakdown and the vendor-or-disenchant advice.",
+						"They now also show in the trade window (yours and the other player's items), profession windows, the loot window, mail, merchants, your equipped items, chat links and more.",
+					} },
+				} },
+			} },
+		{ version = "v1.4.0", date = "2026-12-06",
+			sections = {
+				{ title = "Improved", items = {
+					{ name = "|cff8fd3ff/bplan|r opens the BagPlanner window", line = "Use |cff8fd3ff/bplan settings|r to open the settings." },
+				} },
+			} },
+		{ version = "v1.3.1", date = "2026-12-05",
+			sections = {
+				{ title = "Improved", items = {
+					{ name = "Disenchant advice on quest rewards", line = "See which reward is worth more before you pick one.", more = {
+						"Quest rewards now show the disenchant breakdown and the vendor-or-disenchant advice too, in the quest giver window and in your quest log.",
+					} },
+				} },
+			} },
+		{ version = "v1.3.0", date = "2026-12-05",
+			text = { "|cffffd100VendorPlanner is now BagPlanner|r, since it plans more than vendor trips." },
+			sections = {
+				{ title = "New", items = {
+					{ name = "Disenchant planning", line = "For enchanters: mark items for disenchanting, just like you mark them for sale.", icon = 132853, more = {
+						"Hover an item in your bags and press the disenchant key (default |cff8fd3ffX|r). It gets the Disenchant icon in your bags and in Baganator.",
+						"Marking an item for disenchanting removes its mark for sale, and the other way around.",
+						"On by default for characters that know Enchanting; turn it on or off per character in the settings.",
+					} },
+					{ name = "Vendor or disenchant?", line = "Disenchantable items in your bags get a tooltip line saying which earns more.", icon = 133784, more = {
+						"Disenchant values come from Auctionator's latest auction house scan.",
+					} },
+					{ name = "What does it disenchant into?", line = "The tooltip lists the materials an item can give, and what they are worth.", icon = 132874, more = {
+						"For disenchantable items in your bags: how many of each material, the chance of each, what each is worth on average, and the expected disenchant value.",
+						"Needs Auctionator.",
+					} },
+					{ name = "Disenchanting tab", line = "It shows every marked item with its estimated disenchant value.", icon = 132866, more = {
+						"Its button disenchants them one per click and shows which item is next.",
+						"Items that turn out not to be disenchantable (or need a higher Enchanting skill) are skipped with a chat note and stay marked.",
+						"Once you have used the Disenchanting tab, the BagPlanner window closes when combat starts and comes back afterwards.",
+						"Where: Ctrl-click the minimap button, or |cff8fd3ff/bplan disenchant|r.",
+					} },
+				} },
+				{ title = "Improved", items = {
+					{ name = "New name, new command", line = "Type |cff8fd3ff/bplan|r (or |cff8fd3ff/bagplanner|r); |cff8fd3ff/vplan|r is gone.", more = {
+						"Your marks and settings come along by themselves.",
+						"A small VendorPlanner (now BagPlanner) entry stays in your AddOns list to keep the old data loadable: leave it enabled.",
+					} },
+					{ name = "One BagPlanner window", line = "It has a |cffffd100Vendoring|r and a |cffffd100Disenchanting|r tab, each showing how many items are marked.", more = {
+						"Left-click the minimap button to open it on the tab you used last.",
+					} },
+					{ name = "A fresh, modern look", line = "The BagPlanner and What's new windows have been restyled." },
+					{ name = "|cff8fd3ff/bplan prune|r and |cff8fd3ff/bplan clear|r", line = "They now include disenchant marks." },
+				} },
+				{ title = "Removed", items = {
+					{ name = "List in chat", line = "The button in the settings and the |cff8fd3fflist|r slash command are gone.", more = {
+						"The BagPlanner window shows every marked item (|cff8fd3ff/bplan window|r).",
+					} },
+				} },
+			} },
+		{ version = "v1.2.0", date = "2026-12-02",
+			sections = {
+				{ title = "New", items = {
+					{ name = "Retail support", line = "VendorPlanner now works on Retail as well as WoW Forever, from the same download.", icon = 134333, more = {
+						"Marked items in your reagent bag are sold too.",
+						"The coin icon also shows in Retail's combined bags view.",
+					} },
+				} },
+				{ title = "Fixed", items = {
+					{ name = "Marks on items in your bank", line = "|cff8fd3ff/vplan prune|r at the bank no longer removes them from your bank tabs." },
+					{ name = "Items the vendor asks you to confirm", line = "They are no longer sent to the vendor over and over.", more = {
+						"These are items that are still refundable or still tradeable. They stay marked and you get a chat note.",
+					} },
+				} },
+			} },
+		{ version = "v1.1.0", date = "2026-12-02",
+			sections = {
+				{ title = "New", items = {
+					{ name = "Minimap button", line = "Left-click opens the sell list, right-click opens the settings.", icon = 134376, more = {
+						"Shift-click shows what's new, drag to move it.",
+						"Can be hidden in the settings.",
+					} },
+					{ name = "Sell list window", line = "It shows every marked item with its icon, stack size and vendor value, plus the total.", icon = 134939, more = {
+						"Resize it vertically; it remembers its size and position.",
+						"Hover an item for its tooltip. Right-click it (or press your key while hovering) to remove it from the list.",
+						"Where: left-click the minimap button, or |cff8fd3ff/vplan window|r.",
+					} },
+					{ name = "What's new window", line = "It shows the changes of this and every earlier version.", icon = 133739, more = {
+						"After an update you get one chat line. Turn on \"Show what's new after an update\" to have the window open by itself instead.",
+						"Where: |cff8fd3ff/vplan changelog|r, Shift-click the minimap button, or the settings.",
+					} },
+				} },
+				{ title = "Fixed", items = {
+					{ name = "Selling many marked items at once", line = "This no longer leaves some behind.", more = {
+						"Items the vendor did not take are retried until everything marked is sold.",
+					} },
+					{ name = "Marking an item is smoother", line = "The small hitch is gone, most noticeable with Baganator's category view." },
+				} },
+			} },
+		{ version = "v1.0.0", date = "2026-12-01",
+			text = { "First release. Made with love by Miauwware." },
+			sections = {
+				{ title = "New", items = {
+					{ name = "Mark items for sale", line = "Hover an item in your bags and press the keybind.", icon = 133633, more = {
+						"The key is |cff8fd3ffV|r by default (for Vendor), and only active while hovering a bag item.",
+						"Marks are per item / per stack and survive reloads and restarts.",
+					} },
+					{ name = "Sold by themselves", line = "Marked items are sold automatically at the next vendor, then forgotten.", icon = 133785 },
+					{ name = "Coin icon", line = "You see it on marked items in the default bags and in Baganator.", icon = 133784 },
+					{ name = "Searchable options", line = "You find them under Esc > Options > AddOns > VendorPlanner.", icon = 134063 },
+				} },
+			} },
 	}
 end
