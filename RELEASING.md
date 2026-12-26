@@ -12,7 +12,7 @@ CurseForge for **WoW Forever and Retail** (one file, tagged with every client on
 - Repository: https://github.com/MiauwWare/BagPlanner
 - CurseForge project id: `1844528` (in `BagPlanner.toc` as `## X-Curse-Project-ID`)
 
-> **AI assistants:** pushing a tag publishes to every player. Never create or push a release tag, and never
+> **AI assistants:** pushing a tag publishes to every player (a beta tag: to every tester). Never create or push a release tag, and never
 > push to `main`, without the user's explicit go-ahead for that specific version. Prepare everything (steps
 > 1–4), show the user what will be released, and ask before step 5.
 
@@ -47,8 +47,8 @@ Tags look like `vMAJOR.MINOR.PATCH`, e.g. `v1.2.0`. The tag becomes the version 
 
 Never reuse a version that was already published. Existing tags: `git tag`.
 
-**Test builds:** a tag containing `beta` (e.g. `v1.2.0-beta1`) is uploaded to CurseForge as a *beta*
-file. Tags containing `-alpha` are **not** published (the workflow skips them).
+**Beta versions** (`v1.9.0-beta1`) only go to testers: see [Beta versions for testers](#beta-versions-for-testers).
+Any other tag name fails the release, and tags containing `-alpha` are skipped.
 
 ## 2. Get the code onto `main`
 
@@ -108,6 +108,15 @@ in-game What's new window (through the generated `ChangelogData.lua`).
 2. Read the notes as a player would: short, what changed for *them*. Group them under `### New`,
    `### Improved`, `### Fixed` or `### Removed` (these get colors in game). Supported formatting:
    `-` bullets (indent 2 spaces to nest), paragraphs, `**bold**`, `` `code` ``.
+   **Make it look nice, every release** (also for a beta):
+   - Every note under New has a fitting icon in `tools/whats_new_icons.json` (`"note-name-with-dashes": <icon file ID>`;
+     `--check` fails without one).
+   - Everything new that is nice to see gets a picture: `media/whats-new/<note-name-with-dashes>.jpg`, 1024x512 or 512x256.
+     Take a screenshot in game of just that feature, with nothing private (names, chat) in view, and cut it to twice as wide as
+     high. Keep the list below up to date, so the next one is quick. If this addon gets many pictures, copy BetterTransmog's
+     `tools/WhatsNewShots.lua` (takes them by itself) and `tools/whats_new_pictures.py` (cuts them).
+   - How each picture was made: *(none yet)*
+   - `python tools/make_changelog.py` lists the New notes that have no picture. New pictures show in game after a full restart.
 3. Regenerate and verify:
 
    ```sh
@@ -117,11 +126,12 @@ in-game What's new window (through the generated `ChangelogData.lua`).
 
    `--check` exits with an error if `ChangelogData.lua` is out of date. Never edit `ChangelogData.lua`
    by hand.
-4. Optional: `/reload` in game and look at `/bplan changelog`.
-5. Commit both files:
+4. If something works differently now, update `docs/GUIDE.md`. The README only changes for a big new feature.
+5. Optional: `/reload` in game and look at `/bplan changelog`.
+6. Commit both files:
 
    ```sh
-   git add CHANGELOG.md ChangelogData.lua
+   git add CHANGELOG.md ChangelogData.lua media tools
    git commit -m "Release v1.2.0"
    ```
 
@@ -150,7 +160,62 @@ After the release, new work goes under a fresh `## Unreleased` heading at the to
 
 ---
 
+## Beta versions for testers
+
+A beta is a real upload to CurseForge, but only players who chose beta versions for this addon get it.
+Everyone else stays on the last stable version. Use it for anything you want tested before it goes out.
+
+**1. Publish a beta.** Commit the work with its notes under `## Unreleased`. Leave that heading as it is: the
+workflow puts the beta's name there in the zip. Then:
+
+```sh
+python tools/make_changelog.py            # regenerate ChangelogData.lua, commit it if it changed
+python tools/make_changelog.py --check    # must print nothing and exit 0
+git push origin main
+git tag -a v1.9.0-beta1 -m "v1.9.0-beta1"
+git push origin v1.9.0-beta1
+```
+
+The number is the version it will become, plus `-beta1`. A beta can also be tagged on a feature branch that
+is not merged yet (push the branch instead of `main`).
+
+**2. Testers find something.** Fix it, commit, and tag `v1.9.0-beta2`, then `-beta3`, ... Never move or reuse a
+beta tag. There is no need for a stable patch version.
+
+**3. All good: release it.** Follow the normal steps from step 4: rename `## Unreleased` to
+`## v1.9.0 (date)`, commit, tag `v1.9.0`. The notes cover everything since the last stable version. Testers
+get it too, because it is newer than the last beta. Don't change the beta's file type to *Release* on the
+website instead: players would then have a version called `-beta2`.
+
+**A stable fix while a beta is running.** `main` then has unreleased work, so start from the last stable tag:
+
+```sh
+git checkout -b hotfix v1.8.0
+# fix it, add "## v1.8.1 (date)" at the top of CHANGELOG.md, run tools/make_changelog.py, commit
+git tag -a v1.8.1 -m "v1.8.1"
+git push origin hotfix v1.8.1
+git checkout main
+git merge hotfix                          # keep "## Unreleased" above "## v1.8.1", run make_changelog.py
+```
+
+Then publish a new beta: the fix is now the newest file, so testers may have been moved to it.
+
+**What testers do** (once per addon):
+
+- CurseForge app: My Addons, open the addon's menu, set its release type to **Beta**, then update.
+- WowUp: right-click the addon > **Channel** > **Beta**.
+- By hand: the zip of the *Pre-release* on the GitHub releases page.
+
+In game, the What's new window (All versions > "Installed:") shows which beta they run. Ask for it in every report.
+To go back, set it to Release/Stable and reinstall. A beta can change saved settings, so a tester who wants to
+be safe first copies the game's `WTF` folder.
+
+---
+
 ## Troubleshooting
+
+**"Check tag name" failed.** The tag is not `vX.Y.Z` or `vX.Y.Z-beta1`. Nothing was published: delete it
+(`git tag -d <tag>`, `git push origin :refs/tags/<tag>`) and push the right one.
 
 **"Check in-game changelog" failed.** Its log says why:
 
@@ -242,5 +307,5 @@ Only needed again for a new repository or a new CurseForge project.
 2. Create a CurseForge API token: https://legacy.curseforge.com/account/api-tokens
 3. In the GitHub repository: Settings → Secrets and variables → Actions → new secret `CF_API_KEY` with
    that token. (The GitHub release uses the built-in `GITHUB_TOKEN`; nothing to set up.)
-4. `.pkgmeta` controls the zip: files in its `ignore` list (docs for developers, `tools/`, `art/`,
+4. `.pkgmeta` controls the zip: files in its `ignore` list (docs for developers, `docs/`, `tools/`, `art/`,
    `.github/`) are not shipped. Add new developer-only files there.

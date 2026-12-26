@@ -403,6 +403,8 @@ still be on VendorPlanner data:
 | `Changelog.lua` | What's new window (`ns.ShowChangelog/ToggleChangelog`): one line per change, details (and picture) on click, everything since the player's last version merged after an update; "All versions" is one flat list, newest first; the same file in all of Miauwware's addons except `COMMAND`; after an update it opens once, or one chat line if `showWhatsNew` is off (default **on** by user choice; turned on once for existing players, `whatsNewTurnedOn`; `db.lastSeenVersion`). |
 | `Settings.xml` / `Settings.lua` | Row templates + mixins, settings category + its pages (Vendoring, Disenchanting, Banking), `ns.OpenSettings`. |
 | `.pkgmeta`, `.github/workflows/release.yml`, `CHANGELOG.md`, `RELEASING.md` | CurseForge packaging/release (how-to: `RELEASING.md`). |
+| `README.md` | Short on purpose: what it is, how to start, links. Only changes for a big new feature. Not the place for details. |
+| `docs/GUIDE.md` | How every feature, command and setting works **now**. Update it when behavior changes. Not shipped. |
 | `tools/make_logo.py` | Dependency-free logo generator (SDF shapes, writes PNG/TGA by hand). Edit the design there and rerun `python tools/make_logo.py`; never hand-edit the outputs. |
 | `media/logo.tga` | 64x64 32-bit TGA in-game icon (`## IconTexture`, path without extension). Shipped. |
 | `art/logo.png`, `art/logo-64.png` | 512px CurseForge avatar + 64px preview. Not shipped (`.pkgmeta` ignores `art/`, `tools/`). |
@@ -431,7 +433,8 @@ Shared state lives on the addon namespace `ns`; `_G.BagPlanner` exposes the `VP`
 
 **Follow [RELEASING.md](RELEASING.md)** (single source for humans and AI): version numbers, changelog,
 tagging, checks, troubleshooting. Pushing a release tag publishes to all players: never tag or push a
-release without the user's explicit go-ahead for that version.
+release without the user's explicit go-ahead for that version. Beta tags (`vX.Y.Z-beta1`) go to testers only
+(RELEASING.md > Beta versions for testers) and need the same go-ahead.
 
 In short: tag `vX.Y.Z` → GitHub Action (`.github/workflows/release.yml`) runs
 `tools/make_changelog.py --check` and checks the TOC still lists a Forever and a Retail interface, then
@@ -449,9 +452,17 @@ dev checkouts, as "In development"). Always regenerate after editing (`python to
 Data is wrapped in `ns.GetChangelogData()`, so nothing is built until the window opens; the window only
 renders what it shows, from pooled regions.
 
+**Make it look as nice as it can (user requirement, for every note and every release):** every note under New has a fitting icon
+in `tools/whats_new_icons.json`, not the same one as its neighbors (`make_changelog.py --check` fails without one). **Before a
+release or a beta**, go through all its notes: wherever a player would like to see it, the note gets a picture (the script lists the
+New notes without one). Bring the way the screenshots are made up to date first: what to show and how is written down in
+RELEASING.md > Update the changelog. Look at every picture before it goes out.
+
 Each note is one line in the window: `- **Name.** One short sentence.` Everything after that sentence, and nested
 bullets, show when the player opens the line; end them with `Where: ...`. Pictures are optional:
 `media/whats-new/<name-in-lower-case-with-dashes>.jpg`, 512x256 or 1024x512; icons for new features: `tools/whats_new_icons.json`.
+The script adds the picture links below the notes in `CHANGELOG.md` itself; never write them by hand, and never move or
+rename a released picture in `media/whats-new/` (CurseForge loads them from the main branch).
 
 ## Conventions
 
