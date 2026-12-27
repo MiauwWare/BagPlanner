@@ -40,4 +40,6 @@ BagPlanner)* entry in your AddOns list enabled.
 - [Report a bug](https://github.com/MiauwWare/BagPlanner/issues/new?template=bug_report.yml), [request a feature](https://github.com/MiauwWare/BagPlanner/issues/new?template=feature_request.yml)
   or [give feedback](https://github.com/MiauwWare/BagPlanner/issues/new?template=feedback.yml)
 
+<a href="https://ko-fi.com/miauwware"><img src="https://storage.ko-fi.com/cdn/kofi2.png?v=3" alt="Support me on Ko-fi" height="36"></a>
+
 Made with love by Miauwware.
