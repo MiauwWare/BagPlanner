@@ -137,3 +137,4 @@ Mouse buttons can't be used. In Baganator, the icons can be moved under its icon
 | `/bplan prune` | Remove marks for items you no longer have (open your bank first, or use `prune force`) |
 | `/bplan clear` | Remove every mark |
 | `/bplan changelog` | What's new |
+| `/bplan kofi` | Buy me a coffee: shows the link to my Ko-fi page |

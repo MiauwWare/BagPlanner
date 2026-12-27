@@ -590,6 +590,8 @@ function ns.RunCommand(msg)
         if ns.ToggleBankList then ns.ToggleBankList() end
     elseif cmd == "changelog" or cmd == "whatsnew" or cmd == "news" or cmd == "changes" then
         if ns.ToggleChangelog then ns.ToggleChangelog() end
+    elseif cmd == "kofi" or cmd == "ko-fi" then
+        ns.ShowSupport()
     elseif cmd == "sell" then
         if ns.Seller and ns.Seller:IsMerchantOpen() then ns.Seller:Start(true)
         else ns.Print("Open a vendor first.") end
@@ -615,7 +617,7 @@ function ns.RunCommand(msg)
         VP:ClearAll()
         ns.Print("All marks cleared.")
     else
-        ns.Print("Commands: /bplan [window] | settings | vendor | disenchant | bank | changelog | plan | plan apply | plan undo | sell | deposit | mail | mailto Name | prune | clear")
+        ns.Print("Commands: /bplan [window] | settings | vendor | disenchant | bank | changelog | plan | plan apply | plan undo | sell | deposit | mail | mailto Name | prune | clear | kofi")
         ns.Print(("Running on WoW %s (interface %d)."):format(ns.Compat.flavor, ns.Compat.interface))
     end
 end

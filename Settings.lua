@@ -520,6 +520,11 @@ local function BuildSettings()
         "Show the changes of the latest version and of every earlier version. Also: /bplan changelog, "
         .. "or Shift-click the minimap button.", true))
 
+    -- About ------------------------------------------------------------------
+    layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("About"))
+
+    layout:AddInitializer(ns.CreateSupportButton("/bplan kofi"))
+
     -- Credit (last row of the main page) --------------------------------------
     layout:AddInitializer(Settings.CreateElementInitializer("BagPlannerTextRowTemplate",
         { text = "|cffff80c0<3|r " .. ns.CREDIT }))
