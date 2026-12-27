@@ -1,37 +1,36 @@
 # BagPlanner — project spec for AI assistants
 
-World of Warcraft addon for **Forever** and **Retail**, one TOC and one zip
-(`## Interface: 120107, 120105, 16001`). Forever is Classic-era game rules on the **modern** client, so
-both clients share the modern APIs (`C_Container`, `C_Item.GetItemGUID`, `TooltipDataProcessor`, the
-`Settings` API) and the modern bag layout (reagent bag index, character bank tabs). Forever's game data
-is Classic (no real reagent bag, no warband bank).
-No external libraries; plain Lua/XML + Blizzard API. Optional integrations: **Baganator** (corner icons; public `Baganator.API` only: its AGENTS.md forbids
-using its source as a reference, so don't read it),
-**Auctionator** (disenchant prices, via its public `Auctionator.API.v1`).
+World of Warcraft addon for **WoW Forever** and **Retail**, one TOC and one zip. Forever has the modern bag layout too
+(reagent bag index, character bank tabs), but Classic's game data: no real reagent bag, no warband bank.
+Optional integrations: **Baganator** (corner icons, through its public `Baganator.API`) and **Auctionator** (prices, through its
+public `Auctionator.API.v1`).
+
+What holds for all of Miauwware's addons (code rules, text, testing, which skill to use) is in the `AGENTS.md` of the
+AddOns folder. This file has only what is specific to BagPlanner.
+
+Repository: https://github.com/MiauwWare/BagPlanner. CurseForge project **1844528**.
+
+**Never tag or push a release, and never push to `main`, without the user's explicit go-ahead for that version** (a beta
+too). The steps are in the `wow-addon-release` skill, what is special here in [RELEASING.md](RELEASING.md).
+
+Released as **VendorPlanner** (v1.0–v1.2; renamed to BagPlanner once it planned disenchanting too, with a data migration: see
+Renamed). Before its first release it was called "JunkPlanner" (no migration for that one).
 
 ## Multi-client design (read before adding client-specific code)
 
-- **`Compat.lua` is the only file that knows which client it runs on.** It loads first and exposes
-  `ns.Compat`: `flavor`/`isRetail`/`isForever`/`interface`, `CARRIED_BAGS`, `BANK_BAGS`,
-  `ForEachBagFrame(fn)`, `GetSellBlockReason(bag, slot)`, `PlayerFullName()`/`PlayerSurname()`/`HasSurnames()`. Other files ask it; they never test
-  `WOW_PROJECT_ID`, the build number or bag IDs themselves. A new client difference = a new Compat field/function.
-- Detect by **capability** (API / `Enum.BagIndex` value exists), not by version. Unknown cases must be
-  harmless: a bag ID the client lacks reports 0 slots. The bag/bank layout mirrors Syndicator's
-  `Core/Constants.lua` (known to work on both clients); check it when a client changes its bags.
+- `ns.Compat` has `flavor`/`isRetail`/`isForever`/`interface`, `CARRIED_BAGS`, `BANK_BAGS`, `ForEachBagFrame(fn)`,
+  `GetSellBlockReason(bag, slot)`, `PlayerFullName()`/`PlayerSurname()`/`HasSurnames()`. The other files never look at bag IDs
+  themselves.
+- A bag ID that the client lacks reports 0 slots, so an unknown one does no harm. When a client changes its bags, check
+  `Enum.BagIndex` in the game, and Blizzard's own bag and bank code.
 - `CARRIED_BAGS` (sold from) must never contain bank or keyring IDs.
 - **Character names on Forever have two parts**: a first name and a surname ("Vystery Smith"), and one
   player's characters often share the first name. `UnitName("player")` returns the surname as its second value
   there (on Retail that value is the realm, nil for the player). Always use `Compat.PlayerFullName()` /
   `Compat.HasSurnames()`, keep the space when storing a typed name (only trim + collapse spaces), and
   compare full names; a first name alone never identifies a character.
-- Adding a client: its interface number on the TOC line (**both** TOCs: `BagPlanner.toc` and the
-  legacy stub, see Renamed), Compat branch if its layout differs, the CI check in `release.yml`, and
-  RELEASING.md > Supported clients.
-
-Author / credit: **Miauwware** — "Made with love by Miauwware" must stay in the TOC (`## Author`,
-`## Notes`), the settings page (last row) and the changelog. Released as **VendorPlanner** (v1.0–v1.2;
-renamed to BagPlanner once it planned disenchanting too, with a data migration: see Renamed). Before its
-first release it was called "JunkPlanner" (no migration for that one).
+- Adding a client: its interface number in **both** TOCs (`BagPlanner.toc` and the legacy stub, see Renamed), a Compat branch if
+  its layout differs, and "A new kind of client" in the `wow-addon-patch` skill.
 
 ## Renamed from VendorPlanner (read before touching saved variables, the TOC or packaging)
 
@@ -329,9 +328,6 @@ still be on VendorPlanner data:
 
 ## Settings panel (`Settings.lua` + `Settings.xml`) — read before touching
 
-- Uses `Settings.RegisterVerticalLayoutCategory` + `RegisterProxySetting` + `Settings.CreateCheckbox` /
-  `CreateSettingsButtonInitializer(..., addSearchTags=true)` so everything is searchable. A *canvas* layout
-  (`RegisterCanvasLayoutCategory`) is NOT searchable — don't go back to it.
 - **Pages** = vertical layout **subcategories** (`Settings.RegisterVerticalLayoutSubcategory(category, name)`,
   searchable like the main page; the pattern SkillUpForever / ShortestPathForever / MapWise use on Forever).
   Only the root is passed to `RegisterAddOnCategory`. A plan's settings (its keybind included) go on its own
@@ -351,8 +347,8 @@ still be on VendorPlanner data:
 
 ## Performance rules
 
-- Zero work while idle: no OnUpdate, no BAG_UPDATE listeners, no tickers outside a sale or a deposit.
-  (Exceptions that only run while the user interacts: minimap button OnUpdate while dragging; the list
+- No BAG_UPDATE listeners, no tickers outside a sale or a deposit.
+  (What runs only while the user interacts: minimap button OnUpdate while dragging; the list
   window listens to `BAG_UPDATE_DELAYED`/`GET_ITEM_INFO_RECEIVED` only while shown; the disenchant watcher
   listens to `UNIT_SPELLCAST_*`/`UI_ERROR_MESSAGE`/`CURRENT_SPELL_CAST_CHANGED` only while a cast is pending
   or, after a click, while the Disenchanting tab is shown; the Mailer listens to `BAG_UPDATE_DELAYED` only
@@ -399,19 +395,10 @@ still be on VendorPlanner data:
 | `Planner.lua` | Auto-plan rules + engine (requirements 24–26): `ns.PLAN_RULES` (the one rules table), `ns.PlanQualityText`, `ns.OnPlanRulesChanged`, `ns.Plan.Build()` (entries with action / value / note / detail / group / change, `byGUID`, `stats`), `.Apply(quiet, maxSellValue)`, `.UndoCount(plan)`/`.Undo()`, `.SkipForNow/.KeepThisOne/.Unskip(guid)`, `.IsSkippedForNow/.IsKeptOne/.IsSkipped`, `.ClearSkips()`, `.SkipCounts(plan)`, `.KeepState/.ToggleKeep/.IsKept(itemID)`, `.ClearKeepList()`, `.ProfessionSummary()`/`.ForgetProfessions()`, profession learning. No frames. |
 | `PlanList.lua` | Auto-plan tab (requirements 23, 27, 28): uses the list window's `collect` / header rows (indent) / `coversList` hooks; notices, Kept groups, right-click menu, Undo button; Rules view built from `ns.PLAN_RULES` plus the "Left out of the plan" block; popup `BAGPLANNER_CLEAR_KEEPLIST`; `ns.TogglePlanList`. |
 | `Minimap.lua` | Minimap button (`ns.UpdateMinimapButton`): left = list window (last tab), Ctrl = Disenchanting tab (shown when planning is on), Alt = Banking tab, right = settings, Shift = what's new, drag = `db.minimapAngle`. |
-| `ChangelogData.lua` | **GENERATED** from `CHANGELOG.md` by `tools/make_changelog.py`. Never edit by hand. |
-| `Changelog.lua` | What's new window (`ns.ShowChangelog/ToggleChangelog`): one line per change, details (and picture) on click, everything since the player's last version merged after an update; "All versions" is one flat list, newest first; the same file in all of Miauwware's addons except `COMMAND`; after an update it opens once, or one chat line if `showWhatsNew` is off (default **on** by user choice; turned on once for existing players, `whatsNewTurnedOn`; `db.lastSeenVersion`). |
 | `Settings.xml` / `Settings.lua` | Row templates + mixins, settings category + its pages (Vendoring, Disenchanting, Banking), `ns.OpenSettings`. |
-| `.pkgmeta`, `.github/workflows/release.yml`, `CHANGELOG.md`, `RELEASING.md` | CurseForge packaging/release (how-to: `RELEASING.md`). |
-| `README.md` | Short on purpose: what it is, how to start, links. Only changes for a big new feature. Not the place for details. |
-| `docs/GUIDE.md` | How every feature, command and setting works **now**. Update it when behavior changes. Not shipped. |
-| `tools/make_logo.py` | Dependency-free logo generator (SDF shapes, writes PNG/TGA by hand). Edit the design there and rerun `python tools/make_logo.py`; never hand-edit the outputs. |
-| `media/logo.tga` | 64x64 32-bit TGA in-game icon (`## IconTexture`, path without extension). Shipped. |
-| `art/logo.png`, `art/logo-64.png` | 512px CurseForge avatar + 64px preview. Not shipped (`.pkgmeta` ignores `art/`, `tools/`). |
 
-Logo design: a slightly tilted clipboard with a sell-list (two ticked boxes = marked items, one empty)
-and a cat-eared gold coin in front (vendor money; the cat ears are the Miauwware signature), on a purple
-rounded tile with a gold rim, sparkle top-right. Must stay readable at 64px — check `art/logo-64.png`. Original artwork — keep it that way (no Blizzard icon assets).
+Logo (`tools/make_logo.py`): a slightly tilted clipboard with a sell-list (two ticked boxes = marked items, one empty) and a
+cat-eared gold coin in front (vendor money), sparkle top-right.
 
 Shared state lives on the addon namespace `ns`; `_G.BagPlanner` exposes the `VP` API.
 
@@ -419,91 +406,22 @@ Shared state lives on the addon namespace `ns`; `_G.BagPlanner` exposes the `VP`
 
 - `BagPlannerDB` (account): `keybind` (string, `""` = disabled), `deKeybind`, `bankKeybind`, `autoSell`, `announce`, `sellTradeable`, `autoDeposit`, `announceDeposit`, `showOverlay`, `showHint`, `showAdvice`, `showBreakdown`, the Auto-plan rules (`plan*`, see `ns.DEFAULTS` / requirement 24; `planKeepList[itemID]`), `planReagents` (`[charKey][profession][itemID] = true`, requirement 29), `showMinimap`, `showWhatsNew`, `deMailTo` (`[realm] = name`);
   data: `deMailed` (`[guid] = { itemID, link, to, from, at }`, items mailed for disenchanting, on their way);
-  UI state (no settings row): `planHelpSeen` (Auto-plan's "how it works" line dismissed), `minimapAngle`, `listWindow`, `listTab` (`"sell"`/`"disenchant"`/`"bank"`/`"plan"`), `changelogWindow`, `lastSeenVersion`, `whatsNewTurnedOn`.
+  UI state (no settings row): `planHelpSeen` (Auto-plan's "how it works" line dismissed), `minimapAngle`, `listWindow`, `listTab` (`"sell"`/`"disenchant"`/`"bank"`/`"plan"`), `changelogWindow`, `lastSeenVersion`, `whatsNewTurnedOn` (`showWhatsNew` was turned on once for existing players).
 - `BagPlannerCharDB` (per character): `marks[guid]` (for sale), `deMarks[guid]` (for disenchanting) and
   `bankMarks[guid]` (for the bank), all `{ itemID, link, count, markedAt, auto }` (`auto` = Auto-plan's mark); `planSkip[guid] = time`; `disenchant` (nil = automatic, else `"all"`/`"tradable"`/`"off"`, see requirement 9).
   `link`/`count` are display-only (refreshed when listing/selling/depositing); the GUID key is the source of truth.
-- New settings: add to `ns.DEFAULTS` (Core.lua) and a `Proxy(page, ...)` row on the right page in Settings.lua.
+- A new setting goes on the page it belongs to: `Proxy(page, ...)` in Settings.lua.
 
 ## Slash commands
 
 `/bplan` or `/bagplanner` → list window (last tab; also `window`) · `settings`/`config`/`options` (settings) · `vendor` (Vendoring tab) · `disenchant`/`de` (Disenchanting tab) · `bank` (Banking tab) · `changelog` (what's new) · `sell` (at vendor) · `deposit` (at the bank) · `mail` (at a mailbox) · `mailto Name` (disenchanter on this realm; `none` clears) · `plan` (Auto-plan tab) · `plan apply`/`apply` (apply the plan) · `plan undo`/`undo` (undo the last Apply) · `prune` (all sets; needs bank open, or `prune force`) · `clear` (all sets).
 
-## Releasing (CurseForge)
+## Taint
 
-**Follow [RELEASING.md](RELEASING.md)** (single source for humans and AI): version numbers, changelog,
-tagging, checks, troubleshooting. Pushing a release tag publishes to all players: never tag or push a
-release without the user's explicit go-ahead for that version. Beta tags (`vX.Y.Z-beta1`) go to testers only
-(RELEASING.md > Beta versions for testers) and need the same go-ahead.
+Only insecure frames and hooks, with one exception: our **own** secure Disenchant button (`DisenchantList.lua`), whose
+attributes are set out of combat only; the player's click performs the protected cast. `SpellStopTargeting` is protected.
 
-In short: tag `vX.Y.Z` → GitHub Action (`.github/workflows/release.yml`) runs
-`tools/make_changelog.py --check` and checks the TOC still lists a Forever and a Retail interface, then
-BigWigsMods/packager uploads ONE file to CurseForge (project `1844528`) tagged with every client on the
-`## Interface` line (16xxx → Forever, 12xxxx → Retail) and creates a GitHub release. `## Version: @project-version@` is
-filled in from the tag. `.pkgmeta` lists the developer-only files that are not shipped.
+## Testing without the game
 
-### Changelog (single source: `CHANGELOG.md`)
-
-`CHANGELOG.md` feeds both CurseForge (`.pkgmeta` manual-changelog) and the in-game What's new window via
-the generated `ChangelogData.lua`. Write notes for players. Keep to the supported Markdown subset (see the
-script's docstring): `## vX.Y.Z (date)`, `### New/Improved/Fixed/Removed` (colored in game), `-` bullets
-(2-space nesting), paragraphs, `**bold**`, `` `code` ``. New work goes under `## Unreleased` (shown only in
-dev checkouts, as "In development"). Always regenerate after editing (`python tools/make_changelog.py`).
-Data is wrapped in `ns.GetChangelogData()`, so nothing is built until the window opens; the window only
-renders what it shows, from pooled regions.
-
-**Make it look as nice as it can (user requirement, for every note and every release):** every note under New has a fitting icon
-in `tools/whats_new_icons.json`, not the same one as its neighbors (`make_changelog.py --check` fails without one). **Before a
-release or a beta**, go through all its notes: wherever a player would like to see it, the note gets a picture (the script lists the
-New notes without one). Bring the way the screenshots are made up to date first: what to show and how is written down in
-RELEASING.md > Update the changelog. Look at every picture before it goes out.
-
-Each note is one line in the window: `- **Name.** One short sentence.` Everything after that sentence, and nested
-bullets, show when the player opens the line; end them with `Where: ...`. Pictures are optional:
-`media/whats-new/<name-in-lower-case-with-dashes>.jpg`, 512x256 or 1024x512; icons for new features: `tools/whats_new_icons.json`.
-The script adds the picture links below the notes in `CHANGELOG.md` itself; never write them by hand, and never move or
-rename a released picture in `media/whats-new/` (CurseForge loads them from the main branch).
-
-## Conventions
-
-- Guard APIs that might not exist on this client. Language-server warnings on guarded fallbacks and on
-  Settings globals (`CreateSettingsButtonInitializer`, `DefaultTooltipMixin`, …) are expected.
-- No taint: never touch Blizzard's secure frames or call protected functions; only insecure frames/hooks.
-  The one exception is our **own** secure Disenchant button (`DisenchantList.lua`), whose attributes are set
-  out of combat only; the player's click performs the protected cast. Check a function's wiki page for
-  `#protected` before calling it (e.g. `SpellStopTargeting` is protected).
-- Chat output via `ns.Print`. Only edit inside `BagPlanner/` (the AddOns folder holds third-party addons).
-- Testing is manual in-game (`/reload`), on **both** clients before a release (RELEASING.md step 3): mark/unmark via key, split a stack and mark one half,
-  mark one of two identical items, `/reload` then vendor, buy back a sold item (must not be re-sold), enter
-  combat while hovering (binding must release), open settings and type normally (no key swallowing), search
-  "sell"/"keybind" in Options. Disenchanting (enchanter + Auctionator): advice line on a green (also outside the bags: trade window,
-  profession window, loot, chat link), `X` marks
-  (icon, sale mark swapped), Disenchanting tab button disenchants one per click and drops the mark, an item
-  needing more skill is skipped with a note, sort bags while the list is open (button re-targets), enter
-  combat with the list open (closes, reopens). Non-enchanter (default Tradable only): advice on BoE greens,
-  none on soulbound ones (bags, equipped, BoP loot), `X` refuses soulbound. Mail: set the name, Send Mail tab →
-  button below the mail window mails (>12 items = two mails), marks gone; enchanter takes them out (also
-  with a mail addon's Open All) → marked + chat line at close; unknown name → items back in the bags, still
-  marked; item on cursor / attachments in the form → refused with a note.
-  Bank: `N` marks (purse icon, other mark swapped), open the bank → marked items go in (stackables onto a
-  matching bank stack), chat summary; mark one while the bank is open → goes in at once; bank full → items
-  stay marked + note; auto-deposit off → Deposit button / `/bplan deposit`; hover a bank item → no `N`
-  binding; drag an item while the deposit runs (not disturbed); Retail: nothing goes to the warband bank.
-  Settings: the three pages show under BagPlanner, search finds options on each page, the three keys refuse
-  each other's key. List window: three tabs fit (window widens), rows follow the width.
-  Auto-plan (Auctionator scan): the tab groups the bags with reasons, Kept unfolds; Apply marks the gold-bar
-  rows (coin / Disenchant icons, tooltip "Planned by Auto-plan"); Apply again = "follow the plan"; turn a
-  category off → its auto marks show under No longer planned and Apply removes them; manual marks show as
-  "marked by you" and are never changed; unmark an auto mark with the key → "you unmarked it", right-click →
-  planned again; right-click → keep list (every copy, other characters too); equipment set item, possible
-  upgrade, hearthstone / tools, quest items kept; Rules view and the settings page change the same values
-  (child rules grey out); plan at the vendor on → opening a vendor plans and sells; with a vendor limit, pricier stacks wait (chat line).
-  Auto-plan additions: untick a planned row (stays faded, "n of m" in the header, Apply skips it), group
-  checkbox, +/- folding on every group, quality menu in the Rules view, gold + silver boxes on one row, the
-  "how it works" line (gone after Apply or a click); right-click menu (Skip for now → gone after /reload; Keep this one → survives; Always
-  keep → every copy, other character; an auto-marked item loses its mark at once); Undo after Apply (also a
-  moved mark sell → disenchant goes back); a clam / lockbox kept; a cloth piece isn't "possible upgrade" for a
-  mail wearer; open a profession window → its materials kept (Rules view lists the profession), an alt's too;
-  minimum profit + AH cut shown in row tooltips; Kept groups fold; notices without Auctionator / before a scan.
-  Logic check without the game: an offline harness with a stubbed API can load Planner.lua and PlanList.lua
-  (the bundled Lua of the VS Code Lua extension runs it).
+An offline harness with a stubbed API can load Planner.lua and PlanList.lua (the bundled Lua of the VS Code Lua extension runs
+it). What to test in the game is in [RELEASING.md](RELEASING.md).

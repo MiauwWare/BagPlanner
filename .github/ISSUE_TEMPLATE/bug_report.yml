@@ -42,7 +42,7 @@ body:
     id: version
     attributes:
       label: BagPlanner version
-      description: Shown in the CurseForge app, or in game via `/bplan changelog` (bottom left, "Installed").
+      description: Shown in the CurseForge app, or in game via `/bplan changelog` (look for "Installed", or click "All versions" first).
       placeholder: "v1.1.0"
     validations:
       required: true
