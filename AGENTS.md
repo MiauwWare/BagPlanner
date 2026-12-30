@@ -339,7 +339,11 @@ still be on VendorPlanner data:
 - The keybind row is a custom template created with `Settings.CreateSettingInitializer`, pattern copied from
   LFGForever (works on this client). **Taint rules**: custom row templates inherit no Blizzard *row*
   template/mixin and declare no XML scripts; never use `CreateKeybindingEntryInitializer` (taints the
-  settings search and Blizzard's keybinding page).
+  settings search and Blizzard's keybinding page). Buttons only through `ns.CreateSettingsButton` (Support.lua), never
+  `CreateSettingsButtonInitializer(..., true)` or `AddSearchTags`: those taint every search in the Options. An option that
+  depends on another one never gets `SetParentInitializer`: the search reads that field of every row it finds, and it runs on
+  every letter, so typing the "d" of "discord" was enough for `ADDON_ACTION_FORBIDDEN ... IsUserOAuthed()` (seen in the game,
+  2026-12-30). `Indent`, `AddModifyPredicate` and `AddEvaluateStateCVar` do the same without it.
 - **Key capture bug to never reintroduce:** `SetScript("OnKeyDown", ...)` implicitly enables keyboard input,
   so a frame with a permanent OnKeyDown handler swallows *all* keys whenever visible (game "freezes").
   The handler is attached only in `StartCapture` and removed (+ `EnableKeyboard(false)`) in `StopCapture`,
