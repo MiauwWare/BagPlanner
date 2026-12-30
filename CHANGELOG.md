@@ -1,6 +1,6 @@
 # BagPlanner
 
-## Unreleased
+## v1.8.1 (2026-12-30)
 
 ### Improved
 
@@ -8,6 +8,11 @@
   - Click a line to read more about it.
   - The "All versions" button takes you to the notes of any earlier version.
   - It is now on for everyone. To turn it off, untick "Show this after an update" at the bottom of the window. It then stays off.
+
+### Fixed
+
+- **Searching in the game's options.** No more error that blames BagPlanner for a blocked action.
+  - It showed up when the search in Esc > Options also found the game's Discord setting.
 
 ## v1.8.0 (2026-12-20)
 
