@@ -319,16 +319,16 @@ local function BuildSettings()
         Proxy(category, "showMinimap", Settings.VarType.Boolean, "Show minimap button", ns.UpdateMinimapButton),
         "Left-click the minimap button to open the list window, right-click for these settings, drag to move it.")
 
-    layout:AddInitializer(CreateSettingsButtonInitializer("BagPlanner window", "Open window",
+    layout:AddInitializer(ns.CreateSettingsButton(category, "BagPlanner window", "Open window",
         function() if ns.ToggleListWindow then ns.ToggleListWindow() end end,
         "Open the list window: every marked item, with a tab per plan (Vendoring, Disenchanting, Banking), "
         .. "and the Auto-plan tab. "
-        .. "Also: left-click the minimap button or type /bplan.", true))
+        .. "Also: left-click the minimap button or type /bplan."))
 
-    layout:AddInitializer(CreateSettingsButtonInitializer("Unmark all items", "Unmark all",
+    layout:AddInitializer(ns.CreateSettingsButton(category, "Unmark all items", "Unmark all",
         function() StaticPopup_Show("BAGPLANNER_CLEAR_ALL") end,
         "Remove every mark on this character: for sale, for disenchanting and for the bank. Nothing is sold, "
-        .. "disenchanted or moved.", true))
+        .. "disenchanted or moved."))
 
     -- Vendoring page --------------------------------------------------------
     local sell, sellLayout = Page("Vendoring")
@@ -353,10 +353,10 @@ local function BuildSettings()
         Proxy(sell, "announce", Settings.VarType.Boolean, "Chat summary after selling"),
         "Print what was sold and for how much.")
 
-    sellLayout:AddInitializer(CreateSettingsButtonInitializer("Sell list (Vendoring tab)", "Open sell list",
+    sellLayout:AddInitializer(ns.CreateSettingsButton(sell, "Sell list (Vendoring tab)", "Open sell list",
         function() if ns.ToggleSellList then ns.ToggleSellList() end end,
         "Open the list window on its Vendoring tab: every item marked for sale with its vendor value and "
-        .. "the total. Also: left-click the minimap button or type /bplan vendor.", true))
+        .. "the total. Also: left-click the minimap button or type /bplan vendor."))
 
     -- Disenchanting page ----------------------------------------------------
     local de, deLayout = Page("Disenchanting")
@@ -422,11 +422,11 @@ local function BuildSettings()
         .. "chance of getting each, what each is worth on average, and the expected disenchant value.\n\n"
         .. "Chances and prices come from Auctionator (its disenchant tables and latest scan).")
 
-    deLayout:AddInitializer(CreateSettingsButtonInitializer("Disenchant list (Disenchanting tab)", "Open disenchant list",
+    deLayout:AddInitializer(ns.CreateSettingsButton(de, "Disenchant list (Disenchanting tab)", "Open disenchant list",
         function() if ns.ToggleDisenchantList then ns.ToggleDisenchantList() end end,
         "Open the list window on its Disenchanting tab: every item marked for disenchanting with its "
         .. "estimated value. Its button disenchants them one per click. Also: Ctrl-click the minimap button "
-        .. "or type /bplan disenchant.", true))
+        .. "or type /bplan disenchant."))
 
     -- Banking page ----------------------------------------------------------
     local bank, bankLayout = Page("Banking")
@@ -448,23 +448,22 @@ local function BuildSettings()
         Proxy(bank, "announceDeposit", Settings.VarType.Boolean, "Chat summary after depositing"),
         "Print how many marked items were put in your bank. A full bank is always reported.")
 
-    bankLayout:AddInitializer(CreateSettingsButtonInitializer("Bank list (Banking tab)", "Open bank list",
+    bankLayout:AddInitializer(ns.CreateSettingsButton(bank, "Bank list (Banking tab)", "Open bank list",
         function() if ns.ToggleBankList then ns.ToggleBankList() end end,
         "Open the list window on its Banking tab: every item marked for the bank. Its button deposits them "
-        .. "while your bank is open. Also: Alt-click the minimap button or type /bplan bank.", true))
+        .. "while your bank is open. Also: Alt-click the minimap button or type /bplan bank."))
 
     -- Auto-plan page ---------------------------------------------------------
     -- Drawn from ns.PLAN_RULES (Planner.lua), like the Auto-plan tab's Rules view: a rule added there
     -- shows up in both places.
     local planPage, planLayout = Page("Auto-plan")
 
-    planLayout:AddInitializer(CreateSettingsButtonInitializer("Auto-plan (window tab)", "Open Auto-plan",
+    planLayout:AddInitializer(ns.CreateSettingsButton(planPage, "Auto-plan (window tab)", "Open Auto-plan",
         function() if ns.TogglePlanList then ns.TogglePlanList() end end,
         "Open the list window on its Auto-plan tab: what these rules do with the items in your bags, and "
-        .. "the button that applies it (marks them for sale or for disenchanting). Also: /bplan plan.", true))
+        .. "the button that applies it (marks them for sale or for disenchanting). Also: /bplan plan."))
 
     local CreatePlanDropdown = Settings.CreateDropdown or Settings.CreateDropDown
-    local planInits = {}
     for _, rule in ipairs(ns.PLAN_RULES) do
         local init
         if rule.section then
@@ -492,20 +491,20 @@ local function BuildSettings()
                 Proxy(planPage, rule.key, Settings.VarType.Number, rule.label, ns.OnPlanRulesChanged),
                 options, rule.tooltip)
         end
-        if init then
-            planInits[rule.key] = init
-            local parent = rule.parent and planInits[rule.parent]
-            if parent and init.SetParentInitializer then
-                local parentKey = rule.parent
-                init:SetParentInitializer(parent, function() return ns.db[parentKey] end)
-            end
+        if init and rule.parent then
+            -- Indented, and greyed out while the option it belongs to is off. Not with SetParentInitializer: the Options
+            -- search reads that field unprotected, which taints the search ("IsUserOAuthed()" error, see AGENTS.md).
+            local parentKey = rule.parent
+            init:Indent()
+            init:AddModifyPredicate(function() return ns.db[parentKey] end)
+            init:AddEvaluateStateCVar("BagPlanner_" .. parentKey) -- (takes any setting: look again when that one changes)
         end
     end
 
-    planLayout:AddInitializer(CreateSettingsButtonInitializer("Auto-plan keep list", "Empty keep list",
+    planLayout:AddInitializer(ns.CreateSettingsButton(planPage, "Auto-plan keep list", "Empty keep list",
         function() StaticPopup_Show("BAGPLANNER_CLEAR_KEEPLIST") end,
         "Items you chose to always keep (right-click an item on the Auto-plan tab). Emptying the list lets "
-        .. "Auto-plan plan them again. Your hearthstone and profession tools stay kept.", true))
+        .. "Auto-plan plan them again. Your hearthstone and profession tools stay kept."))
 
     -- Main page: Updates ----------------------------------------------------
     layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Updates"))
@@ -515,15 +514,15 @@ local function BuildSettings()
         "Open the What's new window once after BagPlanner is updated.\n\nWhen off, you get a single chat "
         .. "line instead, and /bplan changelog opens the window.")
 
-    layout:AddInitializer(CreateSettingsButtonInitializer("What's new / changelog", "Open changelog",
+    layout:AddInitializer(ns.CreateSettingsButton(category, "What's new / changelog", "Open changelog",
         function() if ns.ShowChangelog then ns.ShowChangelog() end end,
         "Show the changes of the latest version and of every earlier version. Also: /bplan changelog, "
-        .. "or Shift-click the minimap button.", true))
+        .. "or Shift-click the minimap button."))
 
     -- About ------------------------------------------------------------------
     layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("About"))
 
-    layout:AddInitializer(ns.CreateSupportButton("/bplan kofi"))
+    layout:AddInitializer(ns.CreateSupportButton(category, "/bplan kofi"))
 
     -- Credit (last row of the main page) --------------------------------------
     layout:AddInitializer(Settings.CreateElementInitializer("BagPlannerTextRowTemplate",
