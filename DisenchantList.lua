@@ -133,7 +133,7 @@ local function SyncButton(entries)
     -- The button then has no secure action at all: the click only runs PostClick.
     if not ns.KnowsDisenchant() then
         Disarm()
-        local text, enabled = ns.Mailer:ButtonState()
+        local text, enabled = ns.Mailer:ButtonState("disenchant")
         mailArmed = enabled
         button:SetText(text)
         button:SetEnabled(enabled)
@@ -289,7 +289,7 @@ local function PostClick()
     clickKind = nil
     -- A cancelled cursor means our cast never started: offer the item again at once.
     if kind == "stop" and pending and not IsCasting() then ClearPending() end
-    if kind == "mail" then ns.Mailer:Start() end
+    if kind == "mail" then ns.Mailer:Start("disenchant") end
     window:QueueRefresh()
 end
 

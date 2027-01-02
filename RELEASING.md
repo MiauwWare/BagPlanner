@@ -37,6 +37,9 @@ On top of the checks for every addon, which are in the skill:
       bags view; `/bplan prune` at the bank keeps marks on items in the bank and warband bank; items
       marked for the bank go to the character bank, also with the warband bank tab selected.
 
+- [ ] Auction house: mark with `G` (icon, tooltip line), open the auction house, look up the prices, list two items by click
+      and one by mouse wheel: the prices are right, the marks are gone, one chat line when you leave.
+
 More to try for the part you changed:
 
 - **Marking and selling**: split a stack and mark one half, mark one of two identical items, `/reload` then vendor, buy back a
@@ -54,8 +57,14 @@ More to try for the part you changed:
   chat summary; mark one while the bank is open → goes in at once; bank full → items stay marked + note; auto-deposit off → Deposit
   button / `/bplan deposit`; hover a bank item → no `N` binding; drag an item while the deposit runs (not disturbed); Retail:
   nothing goes to the warband bank.
-- **Settings**: the three pages show under BagPlanner, search finds options on each page, the three keys refuse each other's key.
-  List window: three tabs fit (window widens), rows follow the width.
+- **Auction house** (both games): an item nobody sells (last known price, or the price popup); an item that brings too little
+  is skipped, each right-click choice works; a second copy of an item just listed gets the same price, not a lower one; two
+  stacks of one material, one marked; close the auction house halfway, what wasn't listed stays marked; list a marked item by
+  hand in Blizzard's window, its mark goes; an unusual price, the button asks and the wheel doesn't answer; an item on the
+  cursor, nothing is listed. Auction character: mail from another character (with disenchant marks too: two buttons, and
+  `/bplan mail` sends both), marked again on arrival.
+- **Settings**: the pages show under BagPlanner, search finds options on each page, the four keys refuse each other's key.
+  List window: five tabs fit (window widens), rows follow the width.
 - **Auto-plan** (Auctionator scan): the tab groups the bags with reasons, Kept unfolds; Apply marks the gold-bar rows (coin /
   Disenchant icons, tooltip "Planned by Auto-plan"); Apply again = "follow the plan"; turn a category off → its auto marks show under
   No longer planned and Apply removes them; manual marks show as "marked by you" and are never changed; unmark an auto mark with the
@@ -74,7 +83,12 @@ More to try for the part you changed:
 
 How each picture in the What's new window was made, so that the next one is quick:
 
-*(none yet)*
+| Picture | How it was made |
+|---|---|
+| `sell-on-the-auction-house` | **Still to take.** At the auction house, 5 or more marked items, one of them skipped. Auctions tab after *Look up prices*. In view: the BagPlanner window with the gold bar, the prices and the *List next* button |
+| `auto-plan-picks-items-for-the-auction-house` | **Still to take.** Auto-plan tab with a few items in the *Auction house* group and a few under *Sell*. In view: both groups |
+
+No picture for "Mail it to your auction character": one button, the sentence says it.
 
 ## Renaming VendorPlanner to BagPlanner (one time, by hand)
 

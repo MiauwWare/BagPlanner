@@ -1,6 +1,6 @@
 -- BagPlanner: the list window
--- One window, one tab per mark set (Vendoring / Disenchanting / Banking, added by SellList.lua,
--- DisenchantList.lua and BankList.lua), plus Auto-plan (PlanList.lua), which lists entries of its own.
+-- One window, one tab per mark set (Vendoring / Auctions / Disenchanting / Banking, added by SellList.lua,
+-- AuctionList.lua, DisenchantList.lua and BankList.lua), plus Auto-plan (PlanList.lua), which lists entries of its own.
 -- A mark set tab lists the items of its set:
 --   4x [Item]           31g 20s 10c
 --   ------------------------------
@@ -10,9 +10,10 @@
 -- wider when its tabs need the room.
 --
 -- Tab spec fields (* = required), for ns.ListWindow:AddTab(spec):
---   key*           "sell" / "disenchant" / "bank": ns.db.listTab, ns.ListWindow:Open(key)
+--   key*           "sell" / "auction" / "disenchant" / "bank": ns.db.listTab, ns.ListWindow:Open(key)
 --   label*         tab text (the mark count is added), icon (texture shown before it)
---   set*           the mark set listed (ns.SellMarks / ns.DisenchantMarks / ns.BankMarks); or instead:
+--   set*           the mark set listed (ns.SellMarks / ns.DisenchantMarks / ...); or instead (or for the
+--                  count and unmarking, next to it):
 --   collect(out)   fills out with the tab's own entries, in display order, and returns their total.
 --                  Item entries as below, plus note (grey text in place of the value) and dim (drawn
 --                  faded); header rows: { header = true, text, value or note, tooltip (text), indent
@@ -107,11 +108,8 @@ end
 -- Data
 ---------------------------------------------------------------------------
 
--- Fills `out` with one entry per mark of the tab's set. Returns the value of the marked items in the bags.
-local function CollectEntries(spec, out)
-    wipe(out)
-    if spec.collect then return ns.char and spec.collect(out) or 0 end
-    local set = spec.set
+-- Adds one entry per mark of this set to `out` (unsorted). Returns the value of those in the bags.
+function window.MarkEntries(set, out, valueOf)
     if not (ns.char and set:HasMarks()) then return 0 end
     local index = set:IndexInBags()
     local total = 0
@@ -135,10 +133,18 @@ local function CollectEntries(spec, out)
             icon = icon or (GetItemIconByID and GetItemIconByID(mark.itemID)) or QUESTION_ICON,
             name = link and link:match("%[(.-)%]") or ("item:" .. tostring(mark.itemID)),
         }
-        if spec.valueOf then e.value = spec.valueOf(e) end
+        if valueOf then e.value = valueOf(e) end
         if pos and e.value then total = total + e.value end
         out[#out + 1] = e
     end
+    return total
+end
+
+-- Fills `out` with the tab's entries. Returns the value of the marked items in the bags.
+local function CollectEntries(spec, out)
+    wipe(out)
+    if spec.collect then return ns.char and spec.collect(out) or 0 end
+    local total = window.MarkEntries(spec.set, out, spec.valueOf)
     table.sort(out, SortEntries)
     return total
 end

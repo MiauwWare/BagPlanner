@@ -1,7 +1,7 @@
 -- BagPlanner: Hover + keybinds
 -- Tracks which bag item (by GUID) the GameTooltip is showing, and binds the configured keys
--- (mark for sale; mark for disenchant, when disenchant planning is on; mark for the bank, for an
--- item you carry) ONLY while such a tooltip is visible (override bindings, out of combat). Outside
+-- (mark for sale; mark for disenchant, when disenchant planning is on; mark for the bank or for the
+-- auction house, for an item you carry) ONLY while such a tooltip is visible (override bindings, out of combat). Outside
 -- of that the keys keep their normal function.
 
 local _, ns = ...
@@ -21,8 +21,10 @@ local deMarkButton = CreateFrame("Button", "BagPlannerDisenchantMarkButton", UIP
 deMarkButton:Hide()
 local bankMarkButton = CreateFrame("Button", "BagPlannerBankMarkButton", UIParent)
 bankMarkButton:Hide()
+local ahMarkButton = CreateFrame("Button", "BagPlannerAuctionMarkButton", UIParent)
+ahMarkButton:Hide()
 
-local boundKey, boundDEKey, boundBankKey = nil, nil, nil -- keys currently held as override bindings
+local boundKey, boundDEKey, boundBankKey, boundAHKey = nil, nil, nil, nil -- keys currently held as override bindings
 
 -- Points button's override binding at want (nil = none). Returns the key now bound.
 local function SyncOne(button, current, want)
@@ -35,7 +37,7 @@ end
 -- Bring the override bindings in line with the hover state.
 function ns.SyncBinding()
     if InCombatLockdown() then return end -- bindings are protected in combat
-    local want, wantDE, wantBank = nil, nil, nil
+    local want, wantDE, wantBank, wantAH = nil, nil, nil, nil
     if hoverGUID and ns.db then
         local key = ns.db.keybind
         if key and key ~= "" then want = key end
@@ -46,10 +48,16 @@ function ns.SyncBinding()
         if hoverCarried and bankKey and bankKey ~= "" and bankKey ~= want and bankKey ~= wantDE then
             wantBank = bankKey
         end
+        local ahKey = ns.db.ahKeybind
+        if hoverCarried and ahKey and ahKey ~= "" and ahKey ~= want and ahKey ~= wantDE and ahKey ~= wantBank
+            and ns.Compat.HasAuctionHouse() then
+            wantAH = ahKey
+        end
     end
     boundKey = SyncOne(markButton, boundKey, want)
     boundDEKey = SyncOne(deMarkButton, boundDEKey, wantDE)
     boundBankKey = SyncOne(bankMarkButton, boundBankKey, wantBank)
+    boundAHKey = SyncOne(ahMarkButton, boundAHKey, wantAH)
 end
 
 -- Deferred one frame so the clear -> refill on every tooltip refresh does not churn bindings.
@@ -187,16 +195,21 @@ function ns.ToggleHoveredBank()
     -- Marked while standing at the bank: it goes in right away (Depositor.lua decides).
     if ToggleHoveredIn(ns.BankMarks) and ns.Depositor then ns.Depositor:OnItemMarked() end
 end
+function ns.ToggleHoveredAuction()
+    if ns.Compat.HasAuctionHouse() then ToggleHoveredIn(ns.AuctionMarks) end
+end
 
 markButton:SetScript("OnClick", ns.ToggleHovered)
 deMarkButton:SetScript("OnClick", ns.ToggleHoveredDisenchant)
 bankMarkButton:SetScript("OnClick", ns.ToggleHoveredBank)
+ahMarkButton:SetScript("OnClick", ns.ToggleHoveredAuction)
 
 ns.RegisterEvent("PLAYER_REGEN_DISABLED", function()
     -- Fires just before lockdown: drop the overrides so they can't get stuck.
     ClearOverrideBindings(markButton)
     ClearOverrideBindings(deMarkButton)
     ClearOverrideBindings(bankMarkButton)
-    boundKey, boundDEKey, boundBankKey = nil, nil, nil
+    ClearOverrideBindings(ahMarkButton)
+    boundKey, boundDEKey, boundBankKey, boundAHKey = nil, nil, nil, nil
 end)
 ns.RegisterEvent("PLAYER_REGEN_ENABLED", ns.SyncBinding)

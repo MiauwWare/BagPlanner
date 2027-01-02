@@ -1,7 +1,7 @@
 # <img src="https://raw.githubusercontent.com/MiauwWare/BagPlanner/main/art/logo.png" alt="" width="48" align="absmiddle"> BagPlanner
 
 **Decide what happens to your items before you get to town.** Hover over an item in your bags and press a key: it is sold at
-your next vendor, put in your bank, or lined up for disenchanting. Or let **Auto-plan** go through your bags and make the
+your next vendor, listed on the auction house, put in your bank, or lined up for disenchanting. Or let **Auto-plan** go through your bags and make the
 plan for you.
 
 Works on **WoW Forever** and **Retail**.
@@ -19,6 +19,7 @@ Open your bags, hover over an item and press a key. Press it again if you change
 | Key | What happens to the item |
 |---|---|
 | **V** | Sold when you open any vendor |
+| **G** | Listed on the auction house with one button, one auction per click |
 | **X** | Disenchanted from the BagPlanner window, or mailed to your enchanter |
 | **N** | Put in your bank when you open it |
 
@@ -28,9 +29,10 @@ Type `/bplan` or click the minimap button to see your plan. In the settings, `/b
 
 ## What else it does
 
-- **Auto-plan** shows what to sell, disenchant or keep, and why. Untick what you want to keep, and click Apply.
+- **Auto-plan** shows what to sell, auction, disenchant or keep, and why. Untick what you want to keep, and click Apply.
 - **Vendor or disenchant?** Tooltips say which earns more, and what an item disenchants into. This needs the addon Auctionator.
 - **Is your enchanter another character?** Mail them everything you marked for disenchanting, in one click.
+- **Does one character do all your selling?** Mail them everything you marked for the auction house, in one click.
 - **Safe**: only the exact items you marked are sold. Items you can still return for a refund never are.
 - **Works with Baganator**: your marks show there too.
 - **Light**: nothing runs in the background.
@@ -40,7 +42,7 @@ BagPlanner)* enabled in your AddOns list.
 
 ## Help and updates
 
-- [Guide](https://github.com/MiauwWare/BagPlanner/blob/main/docs/GUIDE.md): Auto-plan's rules, disenchanting, banking, and every command and setting
+- [Guide](https://github.com/MiauwWare/BagPlanner/blob/main/docs/GUIDE.md): Auto-plan's rules, the auction house, disenchanting, banking, and every command and setting
 - [What's new](https://github.com/MiauwWare/BagPlanner/blob/main/CHANGELOG.md): the changes in every version
 - [Report a bug or share an idea](https://github.com/MiauwWare/BagPlanner/issues/new/choose): needs a free GitHub account
 

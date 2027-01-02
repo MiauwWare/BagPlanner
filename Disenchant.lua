@@ -115,6 +115,34 @@ function ns.IsBagItemMailable(bag, slot, link)
     return bind ~= BIND_ON_PICKUP and bind ~= BIND_QUEST
 end
 
+-- An item in the bags: can it go on the auction house? Not bound in any way (an account-bound item can
+-- be mailed, but not auctioned) and not a quest item. Conjured items, used charges and the like are
+-- refused by the auction house itself when it gets there (Auctioneer.lua).
+function ns.IsBagItemAuctionable(bag, slot, link)
+    local bind = BindType(link)
+    if bind == BIND_QUEST or ACCOUNT_BIND[bind or -1] then return false end
+    if IsBound and bagLoc and bagLoc.SetBagAndSlot then
+        bagLoc:SetBagAndSlot(bag, slot)
+        local ok, bound = pcall(IsBound, bagLoc)
+        if ok then return not bound end
+    end
+    return bind ~= BIND_ON_PICKUP
+end
+
+-- The validate function of ns.AuctionMarks: an item you carry that can be auctioned.
+function ns.CheckAuctionable(bag, slot, info)
+    local link = info.hyperlink
+    if not ns.Compat.HasAuctionHouse() then return false, "this game has no auction house BagPlanner can use" end
+    if not ns.IsCarriedBag(bag) then
+        return false, (link or "That item") .. " is in your bank: take it out first"
+    end
+    if not ns.IsBagItemAuctionable(bag, slot, link) then
+        return false, (link or "That item") .. " is soulbound or a quest item, so it can't be auctioned"
+    end
+    return true
+end
+ns.AuctionMarks.validate = ns.CheckAuctionable
+
 -- Any other item (equipped, loot, quest reward, trade window, chat link...). With its GUID, the bound
 -- state of that very item; without (most windows), its bind type: bind on pickup and quest items
 -- can't be mailed once you have them, bind on equip and unbound items can.

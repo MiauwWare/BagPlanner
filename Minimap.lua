@@ -86,6 +86,13 @@ local function OnEnter(self)
             end
         end
     end
+    local ahMarked, ahInBags = ns.GetAuctionSummary()
+    if ahMarked > 0 then
+        GameTooltip:AddLine(("%d item(s) for the auction house"):format(ahInBags), 1, 1, 1)
+        if ahMarked > ahInBags then
+            GameTooltip:AddLine(("%d more marked but not in your bags"):format(ahMarked - ahInBags), 0.6, 0.6, 0.6)
+        end
+    end
     local bankMarked, bankInBags = ns.GetBankSummary()
     if bankMarked > 0 then -- no "nothing marked" line: most players never bank-plan
         GameTooltip:AddLine(("%d item(s) to put in the bank"):format(bankInBags), 1, 1, 1)

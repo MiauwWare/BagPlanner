@@ -132,6 +132,23 @@ function Compat.GetSellBlockReason(bag, slot)
 end
 
 ---------------------------------------------------------------------------
+-- Auction house
+---------------------------------------------------------------------------
+-- WoW Forever and Retail share the modern auction house (C_AuctionHouse; checked in Blizzard's code,
+-- 2027-01-02). A client without it has no auction tab, key or rules.
+
+function Compat.HasAuctionHouse()
+    return C_AuctionHouse ~= nil and C_AuctionHouse.PostItem ~= nil and C_AuctionHouse.PostCommodity ~= nil
+        and C_AuctionHouse.SendSearchQuery ~= nil
+end
+
+-- Does the auction house take prices with copper in them? (Retail: whole silver only.)
+function Compat.AuctionTakesCopper()
+    local AH = C_AuctionHouse
+    return AH ~= nil and AH.SupportsCopperValues ~= nil and AH.SupportsCopperValues() == true
+end
+
+---------------------------------------------------------------------------
 -- Character names
 ---------------------------------------------------------------------------
 -- WoW Forever characters have a first name and a surname ("Vystery Smith"), and one player's characters

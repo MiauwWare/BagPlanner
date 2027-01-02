@@ -1,5 +1,25 @@
 # BagPlanner
 
+## Unreleased
+
+### New
+
+- **Sell on the auction house.** Mark items with G, then list them all with one button.
+  - It looks up every price and lists for 1 silver less than the cheapest. You can choose another amount, or a percentage. Your own listings are never undercut.
+  - Nobody is selling it? Then it uses Auctionator's last known price. If there is none, you type a price.
+  - Items that would bring too little are skipped, and the list says why. Right-click one to list it anyway, set your own price, or send it to the vendor.
+  - The game allows one auction per click: keep clicking, or scroll the mouse wheel over the button.
+  - If you already use G for another BagPlanner mark, choose a key on the *Auction house* settings page.
+  - Where: hover an item in your bags and press G. At the auction house, open the *Auctions* tab (`/bplan auction`).
+- **Mail it to your auction character.** One click sends everything you marked for the auction house.
+  - The items are marked again when that character takes them out of the mail, ready to be listed.
+  - Where: type the name on the *Auction house* settings page, or `/bplan ahto Name`. Then open a mailbox and the Send Mail tab.
+- **Auto-plan picks items for the auction house.** Anything that earns enough there gets its own group in the plan.
+  - Enough is what you set in the rules: at least 200% of what a vendor pays, and a minimum profit if you want one.
+  - Untick *Mark them for the auction house* to only keep those items, like before.
+  - Untick *Sell to vendors* to keep everything that would go to a vendor.
+  - Where: the *Rules* button on the *Auto-plan* tab.
+
 ## v1.8.1 (2026-12-30)
 
 ### Improved
