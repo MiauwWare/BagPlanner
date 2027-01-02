@@ -90,8 +90,8 @@ How each picture in the What's new window was made, so that the next one is quic
 | `sell-on-the-auction-house` | **Still to take**: `/bplan shots sell`, at the auction house, with 3 or more different items you can auction and a cheap one. It marks them for the picture and unmarks them again; nothing is listed |
 | `auto-plan-picks-items-for-the-auction-house` | **Still to take**: `/bplan shots plan`, with 2 or more items that Auto-plan puts up for auction and 2 that it sells |
 
-v1.9.0-beta1 went out without these two, and untested in the game (the user's choice, 2027-01-02). Both have to be done before
-v1.9.0.
+v1.9.0-beta1 and v1.9.0-beta2 went out without these two (the user's choice, 2027-01-02). Both have to be done before v1.9.0.
+beta1 was untested in the game; of beta2 only the fix was tested there (Auto-plan leaves your own marks alone), not the auction house.
 
 Before v1.9.0, take the note *Auto-plan leaves your own marks alone again* out of the changelog: only v1.9.0-beta1 had that bug.
 
