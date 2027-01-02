@@ -88,6 +88,9 @@ How each picture in the What's new window was made, so that the next one is quic
 | `sell-on-the-auction-house` | **Still to take.** At the auction house, 5 or more marked items, one of them skipped. Auctions tab after *Look up prices*. In view: the BagPlanner window with the gold bar, the prices and the *List next* button |
 | `auto-plan-picks-items-for-the-auction-house` | **Still to take.** Auto-plan tab with a few items in the *Auction house* group and a few under *Sell*. In view: both groups |
 
+v1.9.0-beta1 went out without these two, and untested in the game (the user's choice, 2027-01-02). Both have to be done before
+v1.9.0.
+
 No picture for "Mail it to your auction character": one button, the sentence says it.
 
 ## Renaming VendorPlanner to BagPlanner (one time, by hand)
