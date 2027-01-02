@@ -25,6 +25,7 @@ BankList.lua
 PlanList.lua
 Mailer.lua
 Planner.lua
+API.lua
 Minimap.lua
 ChangelogData.lua
 Changelog.lua

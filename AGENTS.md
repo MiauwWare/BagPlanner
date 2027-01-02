@@ -242,6 +242,26 @@ still be on VendorPlanner data:
 35. **Auto-plan marks for the auction house by default, for everyone** (user choice; only on Apply), with separate switches to
     turn off the auction house (`planCheckAH`, `planAuction`) or the vendor (`planSellVendor`).
 
+### Public API (user request, 2027-01-02)
+
+36. **Other addons can mark items** through `BagPlanner.API.v1` (`API.lua`), documented for their authors in `docs/API.md` and
+    for players in `docs/GUIDE.md`. Purrfit is the first to use it. See "Public API" below for what must stay true.
+
+## Public API (read before touching API.lua)
+
+- `BagPlanner.API.v1`: `Mark`, `CanMark`, `GetMark`, `Unmark`, `RegisterForMarksChanged`, `OpenWindow`. Every function takes the
+  calling addon's name first. Kinds: `"sell"`, `"auction"`, `"disenchant"`, `"bank"`. Everything else on `_G.BagPlanner` (the `VP`
+  methods) is older, internal and not documented.
+- **v1 never breaks**: arguments, return values and kinds stay. Adding a function is fine; a change that breaks a caller becomes
+  `v2` next to it. Change `API.lua`, `docs/API.md` and `tools/test_api.py` together.
+- **It only marks.** No function may sell, list, mail, disenchant or deposit, and none may skip a mark set's `validate`.
+- **The player's marks are untouchable**: an addon can't replace or remove a mark without `by`, nor one with another addon's
+  name. Auto-plan's marks may be replaced. A mark's entry has `by = <addon>`; `auto` and `by` are never both set.
+- Mistakes in the caller's code raise an error at the caller's line; what can happen to a player returns `false` + a reason
+  that can be shown to them.
+- Auto-plan, the sellers and the lists treat such a mark like the player's own. Only the tooltip ("Marked by X") and the Auto-plan
+  reason name the addon. Mailed items are marked again on arrival without `by`.
+
 ## Core design decisions
 
 - **Identity = item GUID** (`C_Item.GetItemGUID(ItemLocation)`). Unique per item instance/stack, stable
@@ -426,7 +446,7 @@ still be on VendorPlanner data:
 | File | Responsibility |
 |---|---|
 | `Legacy/VendorPlanner/` | Saved-data stub for the old name (see Renamed). Shipped as top-level `VendorPlanner`. |
-| `BagPlanner.toc` | Metadata, SavedVariables, supported clients (`## Interface`), load order (Compat → Core → Disenchant → Visuals → Hover → Seller → Depositor → ListWindow → SellList → Auctioneer → AuctionList → DisenchantList → BankList → PlanList → Mailer → Planner → Minimap → ChangelogData → Changelog → Support → Settings.xml → Settings.lua). |
+| `BagPlanner.toc` | Metadata, SavedVariables, supported clients (`## Interface`), load order (Compat → Core → Disenchant → Visuals → Hover → Seller → Depositor → ListWindow → SellList → Auctioneer → AuctionList → DisenchantList → BankList → PlanList → Mailer → Planner → API → Minimap → ChangelogData → Changelog → Support → Settings.xml → Settings.lua). |
 | `Compat.lua` | Per-client differences (see Multi-client design), incl. `DEPOSIT_BAGS` (the character bank part of `BANK_BAGS`: what deposits go into), `CreatePanelFrame` (modern `DefaultPanelFlatTemplate` window or classic fallback, used by the list and What's new windows), `CreateTab`/`SetTabText`/`SetTabSelected`/`TabSpacing` (`PanelTabButtonTemplate` tabs or plain buttons), `IsEventValid`, `ShowContextMenu` (MenuUtil or own fallback menu), `PROFESSION_WINDOWS` + `ProfessionWindow(kind)` (Retail `C_TradeSkillUI` / Classic trade skill + craft API). Loaded first; no events, no frames at load. |
 | `Core.lua` | DB init/defaults, GUID helpers, `ns.IsCarriedBag`, `MarkSet` + `ns.SellMarks`/`ns.DisenchantMarks`/`ns.BankMarks`/`ns.AuctionMarks`, sale mark API (`VP:Mark/Unmark/Toggle/IsMarked/IsSlotMarked/IndexMarkedInBags`), `VP:FindInBags/Prune/ClearAll`, `MarkSet:Restore` (Undo), `ns.RealmKey`/`ns.CharKey`, `ns.GetSlotMark`, event bus (`ns.RegisterEvent`), `ns.OnMarksChanged`, slash commands (`ns.RunCommand`). |
 | `Disenchant.lua` | No frames/events: `ns.KnowsDisenchant`, `ns.GetDisenchantMode/SetDisenchantMode/GetDefaultDisenchantMode`, `ns.IsDisenchantEnabled` (mode ≠ off), `ns.IsTradableOnly`, `ns.IsBagItemMailable(bag, slot, link)` / `ns.IsItemMailable(link, guid)` (bound state via `C_Item.IsBound`, else the bind type), `ns.IsBagItemAuctionable` / `ns.CheckAuctionable` (mark-time validate), `ns.IsDisenchantableLink` (quick) / `ns.CheckDisenchantable` (mark-time validate), Auctionator prices `ns.GetDisenchantValue` / `ns.GetAuctionPrice`, `ns.GetAdvice`, `ns.GetBagAdvice` (bag item, this character's view: tradable mode → soulbound = vendor; 4th return `bound`), `ns.GetDisenchantBreakdown` (reads Auctionator's internal disenchant tables defensively: Classic `Constants.DisenchantingProbability`, Retail `Enchant.DE_TABLE`; any surprise = no breakdown). |
@@ -442,6 +462,7 @@ still be on VendorPlanner data:
 | `Mailer.lua` | Mailing to the disenchanter and the auction character (see Mail safety): `ns.GetDisenchanter/SetDisenchanter`, `ns.GetAuctioneer/SetAuctioneer` (per realm), `ns.Mailer:Start(route)`, `:StartAll()`, `:ButtonState(route, n)`, `:OtherRecipient(route)`, `:IsRunning()`, the buttons below the mail window (`BagPlannerMailButton`, `BagPlannerAuctionMailButton`, children of `SendMailFrame`, built at the first `MAIL_SHOW`), arrival auto-marking. |
 | `BankList.lua` | Banking tab spec (`ns.ToggleBankList`, `ns.GetBankSummary`): no value column, Deposit button (ordinary, not secure). |
 | `Planner.lua` | Auto-plan rules + engine (requirements 24–26): `ns.PLAN_RULES` (the one rules table), `ns.PlanQualityText`, `ns.OnPlanRulesChanged`, `ns.Plan.Build()` (entries with action / value / note / detail / group / change, `byGUID`, `stats`), `.Apply(quiet, maxSellValue)`, `.UndoCount(plan)`/`.Undo()`, `.AuctionVerdict(price, base, count)` / `.AuctionBase(...)` (the limits, also used by Auctioneer.lua), `.SkipForNow/.KeepThisOne/.Unskip(guid)`, `.IsSkippedForNow/.IsKeptOne/.IsSkipped`, `.ClearSkips()`, `.SkipCounts(plan)`, `.KeepState/.ToggleKeep/.IsKept(itemID)`, `.ClearKeepList()`, `.ProfessionSummary()`/`.ForgetProfessions()`, profession learning. No frames. |
+| `API.lua` | `BagPlanner.API.v1`, what other addons may use (see Public API). No events, no frames. |
 | `PlanList.lua` | Auto-plan tab (requirements 23, 27, 28): uses the list window's `collect` / header rows (indent) / `coversList` hooks; notices, Kept groups, right-click menu, Undo button; Rules view built from `ns.PLAN_RULES` plus the "Left out of the plan" block; popup `BAGPLANNER_CLEAR_KEEPLIST`; `ns.TogglePlanList`. |
 | `Minimap.lua` | Minimap button (`ns.UpdateMinimapButton`): left = list window (last tab), Ctrl = Disenchanting tab (shown when planning is on), Alt = Banking tab, right = settings, Shift = what's new, drag = `db.minimapAngle`. |
 | `Settings.xml` / `Settings.lua` | Row templates + mixins, settings category + its pages (Vendoring, Auction house, Disenchanting, Banking, Auto-plan), `ns.OpenSettings`. |
@@ -457,7 +478,7 @@ Shared state lives on the addon namespace `ns`; `_G.BagPlanner` exposes the `VP`
   data: `deMailed` (`[guid] = { itemID, link, to, from, at, kind }`, items mailed for disenchanting or, with `kind = "auction"`, for the auction house, on their way);
   UI state (no settings row): `planHelpSeen` (Auto-plan's "how it works" line dismissed), `minimapAngle`, `listWindow`, `listTab` (`"sell"`/`"auction"`/`"disenchant"`/`"bank"`/`"plan"`), `changelogWindow`, `lastSeenVersion`, `whatsNewTurnedOn` (`showWhatsNew` was turned on once for existing players).
 - `BagPlannerCharDB` (per character): `marks[guid]` (for sale), `deMarks[guid]` (for disenchanting),
-  `bankMarks[guid]` (for the bank) and `aucMarks[guid]` (for the auction house), all `{ itemID, link, count, markedAt, auto }` (`auto` = Auto-plan's mark); `planSkip[guid] = time`; `disenchant` (nil = automatic, else `"all"`/`"tradable"`/`"off"`, see requirement 9).
+  `bankMarks[guid]` (for the bank) and `aucMarks[guid]` (for the auction house), all `{ itemID, link, count, markedAt, auto, by }` (`auto` = Auto-plan's mark, `by` = the addon that set it through the API); `planSkip[guid] = time`; `disenchant` (nil = automatic, else `"all"`/`"tradable"`/`"off"`, see requirement 9).
   `link`/`count` are display-only (refreshed when listing/selling/depositing); the GUID key is the source of truth.
 - A new setting goes on the page it belongs to: `Proxy(page, ...)` in Settings.lua.
 
@@ -473,4 +494,4 @@ attributes are set out of combat only; the player's click performs the protected
 ## Testing without the game
 
 An offline harness with a stubbed API can load all of the addon's Lua files in TOC order (the bundled Lua of the VS Code Lua extension,
-`lua-language-server.exe <script>`, runs it; only Changelog.lua doesn't compile there, as that Lua is newer than the game's). `tools/test_auto_plan.py` (needs `lupa`) checks that Auto-plan never changes a mark the player made: v1.9.0-beta1 went out without that rule, cut out by accident with other code. Run it after every change in `Planner.lua` and before every release. What to test in the game is in [RELEASING.md](RELEASING.md).
+`lua-language-server.exe <script>`, runs it; only Changelog.lua doesn't compile there, as that Lua is newer than the game's). `tools/test_auto_plan.py` (needs `lupa`) checks that Auto-plan never changes a mark the player made: v1.9.0-beta1 went out without that rule, cut out by accident with other code. Run it after every change in `Planner.lua` and before every release. `tools/test_api.py` tests the public API (needs `lupa`). What to test in the game is in [RELEASING.md](RELEASING.md).

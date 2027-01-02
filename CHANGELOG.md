@@ -19,6 +19,9 @@
   - Untick *Mark them for the auction house* to only keep those items, like before.
   - Untick *Sell to vendors* to keep everything that would go to a vendor.
   - Where: the *Rules* button on the *Auto-plan* tab.
+- **Other addons can mark items for you.** What you plan there is sold, listed or disenchanted here.
+  - The item's tooltip says which addon marked it. Right-click it in the BagPlanner window to unmark it.
+  - Your own marks are never changed by another addon.
 
 ### Fixed
 

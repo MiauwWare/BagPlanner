@@ -65,6 +65,9 @@ More to try for the part you changed:
   hand in Blizzard's window, its mark goes; an unusual price, the button asks and the wheel doesn't answer; an item on the
   cursor, nothing is listed. Auction character: mail from another character (with disenchant marks too: two buttons, and
   `/bplan mail` sends both), marked again on arrival.
+- **Public API**: run `tools/test_api.py` (simulated game). In the game, with an unmarked green item in the first slot of the backpack:
+  `/dump BagPlanner.API.v1.Mark("Test", 0, 1, "disenchant")` gives `true`, the item has the Disenchant icon and the tooltip line
+  "Marked by Test"; the same with an item you marked yourself for sale gives `false` and "you marked it yourself".
 - **Settings**: the pages show under BagPlanner, search finds options on each page, the four keys refuse each other's key.
   List window: five tabs fit (window widens), rows follow the width.
 - **Auto-plan** (Auctionator scan): the tab groups the bags with reasons, Kept unfolds; Apply marks the gold-bar rows (coin /

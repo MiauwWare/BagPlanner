@@ -150,6 +150,9 @@ On WoW Forever, type the full name with the space: `/bplan mailto Vystery Smith`
   still trade with your group ask first in a popup, unless you turn on *Sell tradeable items without asking*.
 - **Bank:** items go into your character's own bank, onto a matching stack where they fit. If the bank is
   full, they stay marked in your bags.
+- **Other addons can mark items too**, if they support BagPlanner. The tooltip then says which addon did it, for example
+  "Marked by Purrfit". You unmark it like any other item. Marks you made yourself are never changed by another addon.
+  Do you make addons? See [the API](API.md).
 - Dragging a marked stack onto another stack loses the mark. `/bplan prune` cleans up marks for items you no
   longer have.
 - Lightweight: nothing runs in the background.

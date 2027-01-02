@@ -607,7 +607,9 @@ end
 
 local function DecideByRules(ctx, e, info)
     local db = ctx.db
-    if e.mark and not e.auto then
+    if e.mark and e.by then
+        return nil, nil, "marked by " .. e.by, ("%s marked it %s: Auto-plan leaves it alone."):format(e.by, MARK_WORDS[e.mark] or "")
+    elseif e.mark and not e.auto then
         return nil, nil, "marked by you", ("You marked it %s yourself: Auto-plan leaves it alone."):format(MARK_WORDS[e.mark] or "")
     end
     local listed = KeepListReason(e.itemID)
@@ -712,11 +714,11 @@ local function Sets()
     return SETS
 end
 
--- The mark on this GUID now: kind, auto.
+-- The mark on this GUID now: kind, auto, by (the addon that set it through API.lua).
 local function CurrentMark(guid)
     for kind, set in pairs(Sets()) do
         local mark = set.count > 0 and set.marks[guid]
-        if mark then return kind, mark.auto == true end
+        if mark then return kind, mark.auto == true, mark.by end
     end
     return nil, false
 end
@@ -774,7 +776,7 @@ function Plan.Build()
                     count = info.stackCount or 1, quality = info.quality or 1, icon = info.iconFileID,
                     name = info.hyperlink:match("%[(.-)%]") or "", inBags = true,
                 }
-                e.mark, e.auto = CurrentMark(guid)
+                e.mark, e.auto, e.by = CurrentMark(guid)
                 local group
                 e.action, e.value, e.note, e.detail, group = Decide(ctx, e, info)
                 if e.action and sessionSkip[guid] then
