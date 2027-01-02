@@ -20,6 +20,11 @@
   - Untick *Sell to vendors* to keep everything that would go to a vendor.
   - Where: the *Rules* button on the *Auto-plan* tab.
 
+### Fixed
+
+- **Auto-plan leaves your own marks alone again.** In v1.9.0-beta1 it could change them, for example from bank to sell.
+  - Did you use Auto-plan in that version? Look over your marks before you visit a vendor.
+
 ## v1.8.1 (2026-12-30)
 
 ### Improved
