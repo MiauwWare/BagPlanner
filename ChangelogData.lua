@@ -28,6 +28,11 @@ function ns.GetChangelogData()
 						"Where: the Rules button on the Auto-plan tab.",
 					} },
 				} },
+				{ title = "Fixed", items = {
+					{ name = "Auto-plan leaves your own marks alone again", line = "In v1.9.0-beta1 it could change them, for example from bank to sell.", more = {
+						"Did you use Auto-plan in that version? Look over your marks before you visit a vendor.",
+					} },
+				} },
 			} },
 		{ version = "v1.8.1", date = "2026-12-30",
 			sections = {

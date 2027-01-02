@@ -607,6 +607,9 @@ end
 
 local function DecideByRules(ctx, e, info)
     local db = ctx.db
+    if e.mark and not e.auto then
+        return nil, nil, "marked by you", ("You marked it %s yourself: Auto-plan leaves it alone."):format(MARK_WORDS[e.mark] or "")
+    end
     local listed = KeepListReason(e.itemID)
     if listed then return nil, nil, listed, "Every copy is kept, on all your characters. Right-click to change it." end
     if ctx.skip[e.guid] then

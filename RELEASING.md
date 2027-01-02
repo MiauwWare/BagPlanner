@@ -37,6 +37,8 @@ On top of the checks for every addon, which are in the skill:
       bags view; `/bplan prune` at the bank keeps marks on items in the bank and warband bank; items
       marked for the bank go to the character bank, also with the warband bank tab selected.
 
+- [ ] `tools/test_auto_plan.py` passes. In the game: mark a gray item for the bank (N), Auto-plan tab, Apply: it is still marked for
+      the bank, and the tab says "marked by you".
 - [ ] Auction house: mark with `G` (icon, tooltip line), open the auction house, look up the prices, list two items by click
       and one by mouse wheel: the prices are right, the marks are gone, one chat line when you leave.
 
@@ -90,6 +92,8 @@ How each picture in the What's new window was made, so that the next one is quic
 
 v1.9.0-beta1 went out without these two, and untested in the game (the user's choice, 2027-01-02). Both have to be done before
 v1.9.0.
+
+Before v1.9.0, take the note *Auto-plan leaves your own marks alone again* out of the changelog: only v1.9.0-beta1 had that bug.
 
 No picture for "Mail it to your auction character": one button, the sentence says it.
 

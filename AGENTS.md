@@ -473,4 +473,4 @@ attributes are set out of combat only; the player's click performs the protected
 ## Testing without the game
 
 An offline harness with a stubbed API can load all of the addon's Lua files in TOC order (the bundled Lua of the VS Code Lua extension,
-`lua-language-server.exe <script>`, runs it; only Changelog.lua doesn't compile there, as that Lua is newer than the game's). What to test in the game is in [RELEASING.md](RELEASING.md).
+`lua-language-server.exe <script>`, runs it; only Changelog.lua doesn't compile there, as that Lua is newer than the game's). `tools/test_auto_plan.py` (needs `lupa`) checks that Auto-plan never changes a mark the player made: v1.9.0-beta1 went out without that rule, cut out by accident with other code. Run it after every change in `Planner.lua` and before every release. What to test in the game is in [RELEASING.md](RELEASING.md).
