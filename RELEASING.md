@@ -87,8 +87,8 @@ How each picture in the What's new window was made, so that the next one is quic
 
 | Picture | How it was made |
 |---|---|
-| `sell-on-the-auction-house` | **Still to take.** At the auction house, 5 or more marked items, one of them skipped. Auctions tab after *Look up prices*. In view: the BagPlanner window with the gold bar, the prices and the *List next* button |
-| `auto-plan-picks-items-for-the-auction-house` | **Still to take.** Auto-plan tab with a few items in the *Auction house* group and a few under *Sell*. In view: both groups |
+| `sell-on-the-auction-house` | **Still to take**: `/bplan shots sell`, at the auction house, with 3 or more different items you can auction and a cheap one. It marks them for the picture and unmarks them again; nothing is listed |
+| `auto-plan-picks-items-for-the-auction-house` | **Still to take**: `/bplan shots plan`, with 2 or more items that Auto-plan puts up for auction and 2 that it sells |
 
 v1.9.0-beta1 went out without these two, and untested in the game (the user's choice, 2027-01-02). Both have to be done before
 v1.9.0.
