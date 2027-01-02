@@ -2,7 +2,7 @@
 -- Built on Blizzard's vertical settings layout so every option shows up in the
 -- Options search box. Rows are created lazily by Blizzard (only when viewed).
 -- One main page (general options, updates, credit) and a page per plan below it in the AddOns list
--- (vertical layout subcategories, just as searchable): Vendoring, Disenchanting, Banking.
+-- (vertical layout subcategories, just as searchable): Vendoring, Auction house, Disenchanting, Banking, Auto-plan.
 
 local _, ns = ...
 local VP = ns.VP
@@ -58,7 +58,7 @@ local function StopCapture(row)
     row:Refresh()
 end
 
--- The mark keys (sale, disenchant, bank) must all differ. data.others: the other keys' settings,
+-- The mark keys (sale, disenchant, bank, auction house) must all differ. data.others: the other keys' settings,
 -- { { key = name in ns.db, name = "mark for ..." }, ... }.
 local function TakenBy(data, key)
     if not (data.others and ns.db) then return nil end
@@ -229,7 +229,7 @@ end
 ---------------------------------------------------------------------------
 
 StaticPopupDialogs["BAGPLANNER_CLEAR_ALL"] = {
-    text = "Unmark all items marked by BagPlanner (for sale, for disenchanting and for the bank) on this character?",
+    text = "Unmark all items marked by BagPlanner (for sale, for the auction house, for disenchanting and for the bank) on this character?",
     button1 = YES,
     button2 = NO,
     OnAccept = function() VP:ClearAll() end,
@@ -243,6 +243,7 @@ local MARK_KEYS = {
     { key = "keybind", name = "mark for sale" },
     { key = "deKeybind", name = "mark for disenchant" },
     { key = "bankKeybind", name = "mark for bank" },
+    { key = "ahKeybind", name = "mark for auction house" },
 }
 
 local function OtherMarkKeys(dbKey)
@@ -257,6 +258,82 @@ local KEY_HOW = "Left-click, then press a key (Alt / Ctrl / Shift combinations w
     .. "Escape or a click cancels, right-click unbinds."
 
 local category
+
+-- The Auction house page. Page, Proxy, KeybindRow: BuildSettings' helpers.
+local function BuildAuctionPage(Page, Proxy, KeybindRow)
+    local ah, ahLayout = Page("Auction house")
+    local VarType = Settings.VarType
+    local CreateDropdown = Settings.CreateDropdown or Settings.CreateDropDown
+    local function Changed() if ns.ListWindow then ns.ListWindow:QueueRefresh() end end
+
+    KeybindRow(ah, ahLayout, "ahKeybind", "Mark for auction house keybind",
+        "Hover an item in your bags and press this key to mark or unmark it for the auction house. The Auctions "
+        .. "tab lists the marked items when you are there. Marking it for the auction house removes any other mark, "
+        .. "and the other way around. Soulbound items can't be marked.\n\n"
+        .. KEY_HOW .. " It must differ from your other BagPlanner keys.\n\n"
+        .. "Like those, it is only taken over while the tooltip of an item you carry is showing and you are "
+        .. "out of combat.")
+
+    local mailTo = Settings.RegisterProxySetting(ah, "BagPlanner_aucMailTo", VarType.String,
+        "Auction character (mail to)", "",
+        function() return ns.GetAuctioneer() or "" end, ns.SetAuctioneer)
+    ahLayout:AddInitializer(Settings.CreateSettingInitializer("BagPlannerEditRowTemplate",
+        Settings.CreateSettingInitializerData(mailTo, nil,
+            "Does one character do all your selling? Type its name here. Your other characters can then mail it "
+            .. "everything they marked for the auction house: open a mailbox, then the Send Mail tab, and click the "
+            .. "button below the mail window (or on the Auctions tab). The items are marked again when your auction "
+            .. "character takes them out of the mail. Empty: every character lists its own.\n\n"
+            .. "Type the full name and press Enter: on WoW Forever the first name and the surname, with the "
+            .. "space (e.g. Vystery Smith); on Retail Name-Realm for a connected realm. Saved per realm, for all "
+            .. "your characters there. Also: /bplan ahto Name.")))
+
+    CreateDropdown(ah, Proxy(ah, "ahUndercutType", VarType.String, "Undercut by", Changed), function()
+        local container = Settings.CreateControlTextContainer()
+        container:Add("fixed", "A fixed amount")
+        container:Add("percent", "A percentage")
+        return container:GetData()
+    end, "How far below the cheapest listing of someone else your items are listed: always the same amount, or a "
+        .. "percentage of that price. Your own listings are never undercut: they get the same price.")
+
+    local function Slider(key, label, tooltip, maxValue, unit, kind)
+        if not (Settings.CreateSlider and Settings.CreateSliderOptions) then return end
+        local options = Settings.CreateSliderOptions(0, maxValue, 1)
+        if options.SetLabelFormatter and MinimalSliderWithSteppersMixin and MinimalSliderWithSteppersMixin.Label then
+            options:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, function(value)
+                return math.floor(value + 0.5) .. unit
+            end)
+        end
+        local init = Settings.CreateSlider(ah, Proxy(ah, key, VarType.Number, label, Changed), options, tooltip)
+        init:Indent() -- (not SetParentInitializer: see the Auto-plan page)
+        init:AddModifyPredicate(function() return ns.db.ahUndercutType == kind end)
+        init:AddEvaluateStateCVar("BagPlanner_ahUndercutType")
+    end
+    local together = "Gold, silver and copper count together. All three on 0: the same price as the cheapest listing."
+    Slider("ahUndercutGold", "Undercut amount (gold)", "For one item. " .. together, 100, ns.GOLD_ICON, "fixed")
+    Slider("ahUndercutSilver", "Undercut amount (silver)", "For one item. " .. together, 99, ns.SILVER_ICON, "fixed")
+    Slider("ahUndercutCopper", "Undercut amount (copper)", "For one item. " .. together .. "\n\nWhere the auction "
+        .. "house only takes whole silver, the price is rounded down to it.", 99, ns.COPPER_ICON, "fixed")
+    Slider("ahUndercutPercent", "Undercut percentage", "This much below the cheapest listing. 0% = the same price.",
+        50, "%", "percent")
+
+    CreateDropdown(ah, Proxy(ah, "ahDuration", VarType.Number, "Auction duration"), function()
+        local container = Settings.CreateControlTextContainer()
+        container:Add(1, AUCTION_DURATION_ONE or "12 hours")
+        container:Add(2, AUCTION_DURATION_TWO or "24 hours")
+        container:Add(3, AUCTION_DURATION_THREE or "48 hours")
+        return container:GetData()
+    end, "How long your items stay on the auction house. Longer costs a higher deposit.")
+
+    Settings.CreateCheckbox(ah, Proxy(ah, "announceAuctions", VarType.Boolean, "Chat summary after listing"),
+        "Print how many auctions you listed, and for how much, when you leave the auction house. Problems are "
+        .. "always reported.")
+
+    ahLayout:AddInitializer(ns.CreateSettingsButton(ah, "Auction list (Auctions tab)", "Open auction list",
+        function() if ns.ToggleAuctionList then ns.ToggleAuctionList() end end,
+        "Open the list window on its Auctions tab: every item marked for the auction house. Its button looks up the "
+        .. "prices and lists them, one auction per click. How much an item must earn there is set on the Auto-plan "
+        .. "page. Also: /bplan auction."))
+end
 
 local function BuildSettings()
     if not (Settings and Settings.RegisterVerticalLayoutCategory and Settings.RegisterProxySetting) then
@@ -303,7 +380,7 @@ local function BuildSettings()
     if hasPages then
         layout:AddInitializer(Settings.CreateElementInitializer("BagPlannerTextRowTemplate",
             { text = "Keybinds and options for each plan are on their own pages: expand BagPlanner in the "
-                .. "list on the left (Vendoring, Disenchanting, Banking, Auto-plan)." }))
+                .. "list on the left (Vendoring, Auction house, Disenchanting, Banking, Auto-plan)." }))
     end
 
     Settings.CreateCheckbox(category,
@@ -312,8 +389,8 @@ local function BuildSettings()
 
     Settings.CreateCheckbox(category,
         Proxy(category, "showOverlay", Settings.VarType.Boolean, "Icons on marked items", ns.RefreshVisuals),
-        "Shows a coin on bag slots marked for sale, the Disenchant icon on slots marked for disenchanting, "
-        .. "and a purse on slots marked for the bank (default bags). In Baganator, use its icon corner settings.")
+        "Shows a coin on bag slots marked for sale, the auctioneer's icon on slots marked for the auction house, "
+        .. "the Disenchant icon on slots marked for disenchanting, and a purse on slots marked for the bank (default bags). In Baganator, use its icon corner settings.")
 
     Settings.CreateCheckbox(category,
         Proxy(category, "showMinimap", Settings.VarType.Boolean, "Show minimap button", ns.UpdateMinimapButton),
@@ -321,14 +398,14 @@ local function BuildSettings()
 
     layout:AddInitializer(ns.CreateSettingsButton(category, "BagPlanner window", "Open window",
         function() if ns.ToggleListWindow then ns.ToggleListWindow() end end,
-        "Open the list window: every marked item, with a tab per plan (Vendoring, Disenchanting, Banking), "
+        "Open the list window: every marked item, with a tab per plan (Vendoring, Auctions, Disenchanting, Banking), "
         .. "and the Auto-plan tab. "
         .. "Also: left-click the minimap button or type /bplan."))
 
     layout:AddInitializer(ns.CreateSettingsButton(category, "Unmark all items", "Unmark all",
         function() StaticPopup_Show("BAGPLANNER_CLEAR_ALL") end,
-        "Remove every mark on this character: for sale, for disenchanting and for the bank. Nothing is sold, "
-        .. "disenchanted or moved."))
+        "Remove every mark on this character: for sale, for the auction house, for disenchanting and for the bank. "
+        .. "Nothing is sold, listed, disenchanted or moved."))
 
     -- Vendoring page --------------------------------------------------------
     local sell, sellLayout = Page("Vendoring")
@@ -357,6 +434,9 @@ local function BuildSettings()
         function() if ns.ToggleSellList then ns.ToggleSellList() end end,
         "Open the list window on its Vendoring tab: every item marked for sale with its vendor value and "
         .. "the total. Also: left-click the minimap button or type /bplan vendor."))
+
+    -- Auction house page ----------------------------------------------------
+    if ns.Compat.HasAuctionHouse() then BuildAuctionPage(Page, Proxy, KeybindRow) end
 
     -- Disenchanting page ----------------------------------------------------
     local de, deLayout = Page("Disenchanting")
@@ -461,7 +541,7 @@ local function BuildSettings()
     planLayout:AddInitializer(ns.CreateSettingsButton(planPage, "Auto-plan (window tab)", "Open Auto-plan",
         function() if ns.TogglePlanList then ns.TogglePlanList() end end,
         "Open the list window on its Auto-plan tab: what these rules do with the items in your bags, and "
-        .. "the button that applies it (marks them for sale or for disenchanting). Also: /bplan plan."))
+        .. "the button that applies it (marks them for the auction house, for sale or for disenchanting). Also: /bplan plan."))
 
     local CreatePlanDropdown = Settings.CreateDropdown or Settings.CreateDropDown
     for _, rule in ipairs(ns.PLAN_RULES) do

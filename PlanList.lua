@@ -2,6 +2,7 @@
 -- A live preview of what the rules (Planner.lua) do with the items in your bags, grouped:
 --   How it works: ...                              <- until the first Apply (or clicked away)
 --   No auction prices yet: ...                     <- notices, only when prices are missing
+--   [-][x] Auction house (5)          9g 30s      <- planned for the auction house, with the value after its cut
 --   [-][x] Sell (20 of 23)            4g 12s      <- planned for sale, with the vendor value
 --   [-][x] Disenchant (3)             ~2g 10s     <- planned for disenchanting (or mailing to the enchanter)
 --   [-] No longer planned (1)                     <- Auto-plan's own marks that Apply removes
@@ -24,6 +25,7 @@ local FOOTER_H = 34
 local ICON = "Interface\\AddOns\\BagPlanner\\media\\logo"
 local INDENT = 22
 local DE_COLOR = "|cffc080ff"
+local AH_COLOR = "|cffffd24d"
 local WARN_COLOR = "|cffff9933"
 local NOTE_COLOR = "|cffa0a0a0"
 local GROUP_COLOR = "|cffe6e6e6"
@@ -31,7 +33,7 @@ local OPEN_ALL_KEPT = 10 -- with this few kept items, their groups start unfolde
 local CoinText = (C_CurrencyInfo and C_CurrencyInfo.GetCoinTextureString) or GetCoinTextureString
 
 local plan              -- the plan shown (last refresh)
-local folded = { sell = false, disenchant = false, remove = false, kept = true } -- groups (this session)
+local folded = { auction = false, sell = false, disenchant = false, remove = false, kept = true } -- groups (this session)
 local openGroups = {}   -- [reason] = true / false: a Kept group unfolded / folded by the player
 local showRules = false -- the Rules view in place of the list
 local applyButton, undoButton, rulesButton, rulesScroll
@@ -69,7 +71,8 @@ local function AddNotices(out, stats)
         out[#out + 1] = { header = true, kind = "intro", note = "got it",
             text = "|cff80c0ffHow it works: untick what you want to keep, then Apply|r",
             tooltip = "This list is what your rules would do with your bags. Nothing is marked until you click "
-                .. "Apply; your next vendor visit then sells, and the Disenchanting tab disenchants.\n\n"
+                .. "Apply; your next vendor visit then sells, the Auctions tab lists, and the Disenchanting tab "
+                .. "disenchants.\n\n"
                 .. "Untick an item to leave it out for now. Hover an item to see why it is planned or kept, "
                 .. "right-click it for more choices, and change what gets planned with Rules.\n\nClick to hide "
                 .. "this line." }
@@ -84,7 +87,7 @@ local function AddNotices(out, stats)
         out[#out + 1] = { header = true, kind = "notice",
             text = WARN_COLOR .. "No auction prices yet: scan the auction house|r",
             tooltip = "Auctionator has no price for anything in your bags yet. Open the auction house and run a "
-                .. "scan with Auctionator. Until then the auction house check can't keep anything, gear isn't "
+                .. "scan with Auctionator. Until then nothing is planned for the auction house, gear isn't "
                 .. "compared with disenchanting, and materials and other items are kept (no price)." }
     elseif stats.deAsked > 0 and stats.deFound == 0 then
         out[#out + 1] = { header = true, kind = "notice",
@@ -135,13 +138,15 @@ end
 
 local function Collect(out)
     plan = ns.Plan.Build()
-    local sell, de, remove, kept = {}, {}, {}, {}
+    local auction, sell, de, remove, kept = {}, {}, {}, {}, {}
     for _, e in ipairs(plan.entries) do
-        if e.action == "sell" then sell[#sell + 1] = e
+        if e.action == "auction" then auction[#auction + 1] = e
+        elseif e.action == "sell" then sell[#sell + 1] = e
         elseif e.action == "disenchant" then de[#de + 1] = e
         elseif e.change == "remove" then remove[#remove + 1] = e
         else kept[#kept + 1] = e end
     end
+    table.sort(auction, ByValue)
     table.sort(sell, ByValue)
     table.sort(de, ByValue)
     table.sort(remove, ByNote)
@@ -164,6 +169,12 @@ local function Collect(out)
             text = label:format(count), tooltip = tooltip }
         if not folded[key] then Add(list) end
     end
+    local to = ns.Mailer:OtherRecipient("auction")
+    AddPlanned("auction", auction, plan.aucValue, to and "Auction house: mail to your auction character (%s)"
+        or "Auction house (%s)",
+        "Marked for the auction house when you click Apply: " .. (to and ("mailed to %s from the Auctions tab or the "
+            .. "mail window."):format(to) or "listed from the Auctions tab when you are there.")
+            .. " The value is after the auction house's cut. Untick an item to leave it out for now.")
     AddPlanned("sell", sell, plan.sellValue, "Sell (%s)",
         "Marked for sale when you click Apply: sold at your next vendor (Vendoring tab). Untick an item to "
             .. "leave it out for now.")
@@ -190,14 +201,21 @@ end
 local function TotalText()
     if not plan then return "" end
     local text = CoinText(plan.sellValue)
+    if plan.aucValue > 0 then text = AH_COLOR .. "AH|r ~" .. CoinText(plan.aucValue) .. "  +  " .. text end
     if plan.deValue > 0 then text = text .. "  " .. DE_COLOR .. "+|r ~" .. CoinText(plan.deValue) end
     return text
 end
 
+local ACTION_LINES = {
+    auction = AH_COLOR .. "Auto-plan: auction house|r",
+    sell = "Auto-plan: sell",
+    disenchant = DE_COLOR .. "Auto-plan: disenchant|r",
+}
+
 local function TooltipLines(e, tooltip)
     tooltip:AddLine(" ")
     if e.action then
-        tooltip:AddLine((e.action == "sell" and "Auto-plan: sell" or (DE_COLOR .. "Auto-plan: disenchant|r"))
+        tooltip:AddLine(ACTION_LINES[e.action]
             .. (e.skipped and " (skipped for now)" or ""), 1, 0.82, 0)
         if e.detail then tooltip:AddLine(e.detail, 1, 1, 1, true) end
         if e.skipped then
@@ -352,7 +370,7 @@ end
 local function ApplyOnEnter(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
     GameTooltip:AddLine("Apply the plan", 1, 1, 1)
-    GameTooltip:AddLine("Marks the planned items (gold bar) for sale or for disenchanting, and removes "
+    GameTooltip:AddLine("Marks the planned items (gold bar) for the auction house, for sale or for disenchanting, and removes "
         .. "Auto-plan's marks the rules no longer want. Marks you made yourself are never touched. Undo takes "
         .. "it back.", 0.6, 0.6, 0.6, true)
     if ns.db and ns.db.planOnVendor then

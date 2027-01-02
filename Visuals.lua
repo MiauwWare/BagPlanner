@@ -1,10 +1,11 @@
 -- BagPlanner: Visuals
--- Tooltip lines, coin / disenchant / bank overlay on default Blizzard bag slots, Baganator corner widgets.
+-- Tooltip lines, coin / disenchant / bank / auction overlay on default Blizzard bag slots, Baganator corner widgets.
 -- Performance: when nothing is marked, no GUID lookups happen at all.
 
 local _, ns = ...
 local VP = ns.VP
 local SellMarks, DisenchantMarks, BankMarks = ns.SellMarks, ns.DisenchantMarks, ns.BankMarks
+local AuctionMarks = ns.AuctionMarks
 
 local COIN_ICON = "Interface\\Buttons\\UI-GroupLoot-Coin-Up"
 local DE_ICON = 136244 -- the Disenchant spell's icon (Spell_Holy_RemoveCurse); a file ID every client has
@@ -13,9 +14,13 @@ local DE_COLOR = "|cffc080ff"
 local BANK_ICON = "Interface\\Minimap\\Tracking\\Banker" -- the banker purse (minimap tracking); both clients
 ns.BANK_ICON = BANK_ICON
 local BANK_COLOR = "|cff66bbff"
+local AH_ICON = "Interface\\Minimap\\Tracking\\Auctioneer" -- the auctioneer (minimap tracking); both clients
+ns.AUCTION_ICON = AH_ICON
+local AH_COLOR = "|cffffd24d"
 local MARKED_LINE = "|T" .. COIN_ICON .. ":0|t |cffff7f3fMarked for sale (BagPlanner)|r"
 local DE_MARKED_LINE = "|T" .. DE_ICON .. ":0|t " .. DE_COLOR .. "Marked for disenchanting (BagPlanner)|r"
 local BANK_MARKED_LINE = "|T" .. BANK_ICON .. ":0|t " .. BANK_COLOR .. "Marked for the bank (BagPlanner)|r"
+local AH_MARKED_LINE = "|T" .. AH_ICON .. ":0|t " .. AH_COLOR .. "Marked for the auction house (BagPlanner)|r"
 local HINT_GRAY = 0.6
 local ADVICE_TTL = 2 -- seconds an advice stays cached while the same item is hovered
 
@@ -161,10 +166,12 @@ function ns.DecorateTooltip(tooltip, guid, bag, slot)
     local db = ns.db
     if not db then return end
     local deOn = ns.IsDisenchantEnabled()
-    local key, deKey, bankKey = db.keybind, db.deKeybind, db.bankKeybind
+    local key, deKey, bankKey, ahKey = db.keybind, db.deKeybind, db.bankKeybind, db.ahKeybind
     local hasKey = key and key ~= ""
     local hasDEKey = deOn and deKey and deKey ~= "" and deKey ~= key
     local hasBankKey = bankKey and bankKey ~= "" and bankKey ~= key and bankKey ~= deKey
+    local hasAHKey = ahKey and ahKey ~= "" and ahKey ~= key and ahKey ~= deKey and ahKey ~= bankKey
+        and ns.Compat.HasAuctionHouse()
     -- Container info only when something below needs it (disenchant planning on).
     local info = deOn and bag and GetContainerItemInfo(bag, slot) or nil
     -- Disenchant planning applies to this item: disenchantable, and with "tradable items only", mailable.
@@ -177,6 +184,13 @@ function ns.DecorateTooltip(tooltip, guid, bag, slot)
         added = true
     elseif BankMarks:IsMarked(guid) then
         AddMarkedLine(tooltip, BANK_MARKED_LINE, bankKey, hasBankKey)
+        added = true
+    elseif AuctionMarks:IsMarked(guid) then
+        -- With an auction character, this one mails it there (Mailer.lua): say to whom.
+        local to = ns.Mailer:OtherRecipient("auction")
+        AddMarkedLine(tooltip, to and (AH_MARKED_LINE:gsub(" %(BagPlanner%)", function()
+            return ": mail to " .. to .. " (BagPlanner)"
+        end)) or AH_MARKED_LINE, ahKey, hasAHKey, IsAuto(AuctionMarks, guid))
         added = true
     elseif deOn and DisenchantMarks:IsMarked(guid) then
         -- A character that can't disenchant mails it to its disenchanter (Mailer.lua): say to whom.
@@ -197,6 +211,13 @@ function ns.DecorateTooltip(tooltip, guid, bag, slot)
         if hasBankKey and ns.IsCarriedBag(bag) then -- an item in the bank is there already
             n = n + 1
             hintKeys[n], hintVerbs[n], hintGoals[n] = KeyText(bankKey), "bank", "the bank"
+        end
+        if hasAHKey and ns.IsCarriedBag(bag) then
+            local link = info and info.hyperlink or C_Container.GetContainerItemLink(bag, slot)
+            if link and ns.IsBagItemAuctionable(bag, slot, link) then
+                n = n + 1
+                hintKeys[n], hintVerbs[n], hintGoals[n] = KeyText(ahKey), "auction", "the auction house"
+            end
         end
         if n > 0 then
             AddHint(tooltip, n)
@@ -230,8 +251,8 @@ local function SetIcon(tex, kind)
         tex:SetTexture(DE_ICON)
         tex:SetTexCoord(DE_TEXCOORD, 1 - DE_TEXCOORD, DE_TEXCOORD, 1 - DE_TEXCOORD)
         tex:SetSize(15, 15)
-    elseif kind == "bank" then
-        tex:SetTexture(BANK_ICON)
+    elseif kind == "bank" or kind == "auction" then
+        tex:SetTexture(kind == "bank" and BANK_ICON or AH_ICON)
         tex:SetTexCoord(0, 1, 0, 1)
         tex:SetSize(16, 16)
     else
@@ -273,7 +294,7 @@ end
 local function OverlayState()
     if not (ns.db and ns.db.showOverlay) then return false, false end
     local deOn = DisenchantMarks.count > 0 and ns.IsDisenchantEnabled()
-    return SellMarks.count > 0 or BankMarks.count > 0 or deOn, deOn
+    return SellMarks.count > 0 or BankMarks.count > 0 or AuctionMarks.count > 0 or deOn, deOn
 end
 
 local function UpdateContainerFrame(frame)
@@ -340,7 +361,7 @@ local function RegisterBaganator()
             return tex
         end,
         { corner = "top_right", priority = 1 })
-    -- Same corner for all three: an item is never in more than one mark set.
+    -- Same corner for all of them: an item is never in more than one mark set.
     baganator.RegisterCornerWidget("BagPlanner: marked for disenchanting", "vendorplanner_disenchant",
         function(_, details)
             if not (details and DisenchantMarks.count > 0) then return false end
@@ -360,6 +381,17 @@ local function RegisterBaganator()
         function(itemButton)
             local tex = itemButton:CreateTexture(nil, "OVERLAY")
             SetIcon(tex, "bank")
+            return tex
+        end,
+        { corner = "top_right", priority = 1 })
+    baganator.RegisterCornerWidget("BagPlanner: marked for the auction house", "bagplanner_auction",
+        function(_, details)
+            if not (details and AuctionMarks.count > 0) then return false end
+            return AuctionMarks:IsMarked(details.guid)
+        end,
+        function(itemButton)
+            local tex = itemButton:CreateTexture(nil, "OVERLAY")
+            SetIcon(tex, "auction")
             return tex
         end,
         { corner = "top_right", priority = 1 })

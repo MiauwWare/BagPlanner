@@ -1,11 +1,13 @@
 -- BagPlanner: Mailer
--- For characters that can't disenchant: mails the items marked for disenchanting to the character that
--- disenchants for you (the "disenchanter": a name typed in the settings, saved per realm), and marks
--- them for disenchanting again when that character takes them out of the mail.
+-- Mails marked items to the character that handles them for you, and marks them again when that character
+-- takes them out of the mail. Two routes (ROUTES below), each with a name typed in the settings, saved
+-- per realm:
+--   disenchant   marked for disenchanting, from characters that can't disenchant, to the "disenchanter"
+--   auction      marked for the auction house, to the "auction character"
 --
--- Sending (at a mailbox, Send Mail tab shown, one click: the button below the mail window, the
--- Disenchanting tab's button, or /bplan mail):
---   * Only items marked for disenchanting, in the carried bags, that this character can mail (not
+-- Sending (at a mailbox, Send Mail tab shown, one click: the route's button below the mail window, its
+-- tab's button, or /bplan mail for both, one after the other):
+--   * Only items marked for the route, in the carried bags, that this character can mail (not
 --     soulbound: ns.IsBagItemMailable), not locked, and not a refundable purchase or an item with a
 --     loot trade timer (Compat.GetSellBlockReason: attaching those asks for a confirmation).
 --   * Attached the way mail addons do it: PickupContainerItem + ClickSendMailItemButton(i), then SendMail.
@@ -19,19 +21,34 @@
 --   * One-shot: after a successful send, the mail's items are unmarked and their GUIDs recorded in the
 --     account-wide db.deMailed (on their way).
 -- Receiving (any character, while its mailbox is open): an item whose GUID is in db.deMailed is marked
--- for disenchanting as soon as it is in the bags (not on the character that sent it). In case the server
--- gives a mailed item a new GUID, items taken from a mail with our subject are also matched by item ID,
--- new GUIDs only.
+-- again (rec.kind says for what; none = disenchanting, also records from before the auction route) as soon
+-- as it is in the bags (not on the character that sent it). In case the server gives a mailed item a new
+-- GUID, items taken from a mail with our subject are also matched by item ID, new GUIDs only.
 -- Idle cost: MAIL_SHOW / MAIL_CLOSED handlers; BAG_UPDATE_DELAYED only while the mailbox is open and
 -- something is on its way.
 
 local _, ns = ...
-local DisenchantMarks = ns.DisenchantMarks
 
 local Mailer = {}
 ns.Mailer = Mailer
 
-local SUBJECT = "BagPlanner: for disenchanting" -- also how the receiving side recognizes our mails
+-- key: how the other files name the route. kind: in the db.deMailed records. subject: also how the
+-- receiving side recognizes our mails. toField: db[toField][realm] = the name. typedTo: without a saved
+-- name, the one typed in the mail's To: field is used (and saved).
+local ROUTES = {
+    { key = "disenchant", kind = nil, set = ns.DisenchantMarks, subject = "BagPlanner: for disenchanting",
+        toField = "deMailTo", typedTo = true, who = "disenchanter", purpose = "for disenchanting",
+        command = "/bplan mailto", page = "Disenchanting", button = "BagPlannerMailButton" },
+    { key = "auction", kind = "auction", set = ns.AuctionMarks, subject = "BagPlanner: for the auction house",
+        toField = "aucMailTo", typedTo = false, who = "auction character", purpose = "for the auction house",
+        command = "/bplan ahto", page = "Auction house", button = "BagPlannerAuctionMailButton" },
+}
+local routeByKey = {}
+for _, route in ipairs(ROUTES) do routeByKey[route.key] = route end
+
+local function RouteOf(key) return routeByKey[key or "disenchant"] end
+local function RouteOfRecord(rec) return rec.kind and routeByKey[rec.kind] or ROUTES[1] end
+
 local MAX_ATTACH = ATTACHMENTS_MAX_SEND or 12
 local MAX_RECEIVE = ATTACHMENTS_MAX_RECEIVE or 16
 local ATTACH_DELAY = 0.3   -- seconds between attaching and sending: the attachments settle
@@ -47,12 +64,13 @@ local GetContainerNumSlots = C_Container.GetContainerNumSlots
 local InCombatLockdown = InCombatLockdown
 
 local mailOpen = false
-local session      -- { to, batch, waiting, mails, items }
+local session      -- { route, to, batch, waiting, mails, items }
+local queue = {}   -- routes still to send after this one (/bplan mail)
 local token = 0    -- bumped on every session step: invalidates older timers
-local mailButton   -- the button below the mail window (built at the first MAIL_SHOW)
+local mailButtons  -- [route] = its button below the mail window (built at the first MAIL_SHOW)
 
 ---------------------------------------------------------------------------
--- The disenchanter (per realm)
+-- The disenchanter and the auction character (per realm)
 ---------------------------------------------------------------------------
 
 local RealmKey = ns.RealmKey
@@ -70,27 +88,32 @@ end
 -- This character, for the "from" of a mail record: full name + realm.
 local CharKey = ns.CharKey
 
--- The name items marked for disenchanting are mailed to on this realm, or nil.
-function ns.GetDisenchanter()
-    local t = ns.db and ns.db.deMailTo
+-- The name this route mails to on this realm, or nil.
+local function GetName(route)
+    local t = ns.db and ns.db[route.toField]
     local name = type(t) == "table" and t[RealmKey()]
     return type(name) == "string" and name ~= "" and name or nil
 end
 
 -- "" / "none" / "-" clears it.
-function ns.SetDisenchanter(name)
+local function SetName(route, name)
     if not ns.db then return end
-    if type(ns.db.deMailTo) ~= "table" then ns.db.deMailTo = {} end
+    if type(ns.db[route.toField]) ~= "table" then ns.db[route.toField] = {} end
     name = TidyName(name)
     local lower = strlower(name)
     if lower == "none" or lower == "-" then name = "" end
-    ns.db.deMailTo[RealmKey()] = name ~= "" and name or nil
+    ns.db[route.toField][RealmKey()] = name ~= "" and name or nil
     if name ~= "" and ns.Compat.HasSurnames() and not name:find(" ", 1, true) then
-        ns.Print(("Disenchanter set to %s. Characters here have a first name and a surname: type both, "
-            .. "e.g. '%s'."):format(name, ns.Compat.PlayerFullName() or "First Surname"))
+        ns.Print(("Your %s is set to %s. Characters here have a first name and a surname: type both, "
+            .. "e.g. '%s'."):format(route.who, name, ns.Compat.PlayerFullName() or "First Surname"))
     end
     ns.FireMarksChanged() -- tooltips, list window, mail button
 end
+
+function ns.GetDisenchanter() return GetName(routeByKey.disenchant) end
+function ns.SetDisenchanter(name) SetName(routeByKey.disenchant, name) end
+function ns.GetAuctioneer() return GetName(routeByKey.auction) end
+function ns.SetAuctioneer(name) SetName(routeByKey.auction, name) end
 
 -- Is this name the character playing? The full name ("First Surname" on Forever), case-insensitive;
 -- "Name-Realm" (connected realms) only with this realm.
@@ -111,11 +134,12 @@ local function ToFieldName()
     return text ~= "" and text or nil
 end
 
--- Who gets the mail: the disenchanter, else what the player typed in To:. Second value: from To:.
-local function Recipient()
-    local name = ns.GetDisenchanter()
+-- Who gets the mail: the route's character, else (typedTo) what the player typed in To:. Second value:
+-- from To:.
+local function Recipient(route)
+    local name = GetName(route)
     if name then return name, false end
-    name = ToFieldName()
+    name = route.typedTo and ToFieldName()
     if name then return name, true end
     return nil, false
 end
@@ -131,10 +155,10 @@ end
 local function ByPosition(a, b) return a.pos < b.pos end
 
 -- The marked items this character can mail right now: { guid, bag, slot, pos, itemID, link }, bag order.
-local function Collect()
+local function Collect(route)
     local list = {}
-    if DisenchantMarks.count == 0 then return list end
-    for guid, pos in pairs(DisenchantMarks:IndexInBags()) do
+    if route.set.count == 0 then return list end
+    for guid, pos in pairs(route.set:IndexInBags()) do
         local bag, slot = floor(pos / 1000), pos % 1000
         local info = GetContainerItemInfo(bag, slot)
         if info and not info.isLocked and ns.IsBagItemMailable(bag, slot, info.hyperlink)
@@ -147,20 +171,27 @@ local function Collect()
     return list
 end
 
-function Mailer:CountMailable() return #Collect() end
+function Mailer:CountMailable(key) return #Collect(RouteOf(key)) end
+-- The saved name this route mails to, unless that is the character playing.
+function Mailer:OtherRecipient(key)
+    local name = GetName(RouteOf(key))
+    return name and not IsSelf(name) and name or nil
+end
 function Mailer:IsRunning() return session ~= nil end
 function Mailer:IsMailboxOpen() return mailOpen end
 
--- Text and enabled state for a "mail them" button (below the mail window, and the Disenchanting tab's).
--- n: the number of items that can be mailed (counted when not given).
-function Mailer:ButtonState(n)
+-- Text and enabled state for a "mail them" button (below the mail window, and a tab's).
+-- key: the route. n: the number of items that can be mailed (counted when not given).
+function Mailer:ButtonState(key, n)
     if session then return "Mailing...", false end
-    n = n or #Collect()
-    local to = Recipient()
+    local route = RouteOf(key)
+    n = n or #Collect(route)
+    local to = Recipient(route)
     if not to then
-        return mailOpen and "Type your disenchanter in To:" or "Set your disenchanter (settings)", false
+        return mailOpen and route.typedTo and ("Type your %s in To:"):format(route.who)
+            or ("Set your %s (settings)"):format(route.who), false
     end
-    if IsSelf(to) then return "You are your own disenchanter", false end
+    if IsSelf(to) then return ("You are your own %s"):format(route.who), false end
     if n == 0 then return "Nothing to mail", false end
     if not mailOpen then return ("Mail %d to %s at a mailbox"):format(n, to), false end
     if not SendFormShown() then return "Open the Send Mail tab", false end
@@ -171,12 +202,12 @@ end
 -- Sending
 ---------------------------------------------------------------------------
 
-local UpdateMailButton -- defined below
+local UpdateMailButtons -- defined below
 
 local function RefreshUI()
-    if UpdateMailButton then UpdateMailButton() end
+    if UpdateMailButtons then UpdateMailButtons() end
     local window = ns.ListWindow
-    if window and window:IsShown("disenchant") then window:QueueRefresh() end
+    if window and (window:IsShown("disenchant") or window:IsShown("auction")) then window:QueueRefresh() end
 end
 
 local function FormHasPlayerContent()
@@ -202,17 +233,20 @@ local function Finish(problem)
     local s = session
     session = nil
     token = token + 1
+    if problem then wipe(queue) end
     if s then
         if s.items > 0 then
-            ns.Print(("Mailed %d item(s) to %s for disenchanting%s."):format(s.items, s.to,
+            ns.Print(("Mailed %d item(s) to %s %s%s."):format(s.items, s.to, s.route.purpose,
                 s.mails > 1 and (" (%d mails)"):format(s.mails) or ""))
         end
         if problem then
-            local left = #Collect()
+            local left = #Collect(s.route)
             ns.Print(problem .. (left > 0 and (" %d item(s) stay marked."):format(left) or ""))
         end
     end
     RefreshUI()
+    local nextRoute = table.remove(queue, 1)
+    if nextRoute then Mailer:Start(nextRoute.key) end
 end
 
 local SendNext
@@ -231,7 +265,7 @@ local function SendAttached(s, t)
         return Finish("Not enough money for the postage.")
     end
     s.waiting = true
-    SendMail(s.to, SUBJECT, "")
+    SendMail(s.to, s.route.subject, "")
     C_Timer.After(SEND_TIMEOUT, function()
         if t == token and session == s and s.waiting then
             Finish("The mailbox did not answer; check your outbox before trying again.")
@@ -246,7 +280,7 @@ function SendNext()
     local why = Blocked()
     if why then return Finish(why) end
     if FormHasPlayerContent() then return Finish("The mail form is not empty.") end
-    local list = Collect()
+    local list = Collect(s.route)
     if #list == 0 then return Finish() end
     local batch, n = {}, 0
     for i = 1, #list do
@@ -271,16 +305,18 @@ function SendNext()
     C_Timer.After(ATTACH_DELAY, function() SendAttached(s, t) end)
 end
 
-function Mailer:Start()
+function Mailer:Start(key)
     if session then return end
-    local to, fromField = Recipient()
+    local route = RouteOf(key)
+    local to, fromField = Recipient(route)
     if not to then
-        ns.Print("Set your disenchanter first: type their name in the mail's To: field, on the Disenchanting "
-            .. "page of the BagPlanner settings, or with /bplan mailto Name.")
+        ns.Print(("Set your %s first: type their name %son the %s page of the BagPlanner settings, or with %s Name.")
+            :format(route.who, route.typedTo and "in the mail's To: field, " or "", route.page, route.command))
         return
     end
     if IsSelf(to) then
-        ns.Print(("%s is this character: set another disenchanter in the settings or with /bplan mailto Name."):format(to))
+        ns.Print(("%s is this character: set another %s in the settings or with %s Name."):format(to, route.who,
+            route.command))
         return
     end
     local why = Blocked()
@@ -289,16 +325,32 @@ function Mailer:Start()
         ns.Print("Take your own attachments and money out of the mail first.")
         return
     end
-    if #Collect() == 0 then
-        ns.Print("Nothing to mail: none of the items marked for disenchanting in your bags can be mailed.")
+    if #Collect(route) == 0 then
+        ns.Print(("Nothing to mail: none of the items marked %s in your bags can be mailed."):format(route.purpose))
         return
     end
     if fromField then
-        ns.SetDisenchanter(to)
-        ns.Print(("%s is now your disenchanter on this realm (change it in the settings or with /bplan mailto)."):format(to))
+        SetName(route, to)
+        ns.Print(("%s is now your %s on this realm (change it in the settings or with %s)."):format(to, route.who,
+            route.command))
     end
-    session = { to = to, mails = 0, items = 0 }
+    session = { route = route, to = to, mails = 0, items = 0 }
     SendNext()
+end
+
+-- /bplan mail: every route that has something to mail and someone to mail it to, one after the other.
+function Mailer:StartAll()
+    if session then return end
+    wipe(queue)
+    for _, route in ipairs(ROUTES) do
+        local to = Recipient(route)
+        if to and not IsSelf(to) and #Collect(route) > 0 then queue[#queue + 1] = route end
+    end
+    local first = table.remove(queue, 1)
+    -- Nothing: the message says why (for the auction house only when that is all there is).
+    if not first then first = ROUTES[1].set.count == 0 and ROUTES[2].set.count > 0 and ROUTES[2] or ROUTES[1] end
+    self:Start(first.key)
+    if not session then wipe(queue) end
 end
 
 -- After a successful send: the mail's items are on their way. Unmark them, remember their GUIDs.
@@ -306,8 +358,9 @@ local function OnSent(s)
     local mailed = ns.db.deMailed
     local from, now = CharKey(), time()
     for guid, e in pairs(s.batch) do
-        mailed[guid] = { itemID = e.itemID, link = e.link, to = s.to, from = from, at = now }
-        DisenchantMarks:Unmark(guid)
+        mailed[guid] = { itemID = e.itemID, link = e.link, to = s.to, from = from, at = now,
+            kind = s.route.kind }
+        s.route.set:Unmark(guid)
         s.items = s.items + 1
     end
     s.batch = nil
@@ -338,9 +391,10 @@ end)
 -- Receiving
 ---------------------------------------------------------------------------
 
-local expected = {} -- [itemID] = count: items taken from a BagPlanner mail, not found in the bags yet
+local expected = {} -- [route][itemID] = count: items taken from a BagPlanner mail, not found in the bags yet
+local arrived = {}  -- [route] = marked this mailbox visit (one chat line when it closes)
+for _, route in ipairs(ROUTES) do expected[route], arrived[route] = {}, 0 end
 local seen          -- [guid] = true: in the bags before (for the item ID match); nil until needed
-local arrived = 0   -- marked for disenchanting this mailbox visit (one chat line when it closes)
 local watcher, watching
 
 local function OnTheirWay()
@@ -360,21 +414,36 @@ local function SnapshotBags()
     return t
 end
 
-local function Expect(itemID, delta)
-    local n = (expected[itemID] or 0) + delta
-    expected[itemID] = n > 0 and n or nil
+local function Expect(route, itemID, delta)
+    local items = expected[route]
+    local n = (items[itemID] or 0) + delta
+    items[itemID] = n > 0 and n or nil
 end
 
-local function MarkArrived(bag, slot, guid)
-    if DisenchantMarks:IsMarked(guid) then return end
-    if DisenchantMarks:Mark(bag, slot) then arrived = arrived + 1 end
+local function ExpectsAny()
+    for _, items in pairs(expected) do
+        if next(items) ~= nil then return true end
+    end
+    return false
+end
+
+-- The route whose mail this item was taken from, by item ID.
+local function ExpectedRoute(itemID)
+    for _, route in ipairs(ROUTES) do
+        if expected[route][itemID] then return route end
+    end
+end
+
+local function MarkArrived(route, bag, slot, guid)
+    if route.set:IsMarked(guid) then return end
+    if route.set:Mark(bag, slot) then arrived[route] = arrived[route] + 1 end
 end
 
 local SyncWatcher
 
 local function ScanArrivals()
     local mailed = ns.db.deMailed
-    local byID = next(expected) ~= nil and seen ~= nil
+    local byID = seen ~= nil and ExpectsAny()
     if not (next(mailed) or byID) then return SyncWatcher() end
     local me = CharKey()
     local bags = ns.CARRIED_BAGS
@@ -386,13 +455,15 @@ local function ScanArrivals()
                 local rec = mailed[guid]
                 if rec and rec.from ~= me then
                     mailed[guid] = nil
-                    Expect(rec.itemID, -1)
-                    MarkArrived(bag, slot, guid)
+                    local route = RouteOfRecord(rec)
+                    Expect(route, rec.itemID, -1)
+                    MarkArrived(route, bag, slot, guid)
                 elseif byID and not seen[guid] then
                     local itemID = GetContainerItemID(bag, slot)
-                    if expected[itemID] and not ns.GetSlotMark(bag, slot, true) then
-                        Expect(itemID, -1)
-                        MarkArrived(bag, slot, guid)
+                    local route = ExpectedRoute(itemID)
+                    if route and not ns.GetSlotMark(bag, slot, true) then
+                        Expect(route, itemID, -1)
+                        MarkArrived(route, bag, slot, guid)
                     end
                 end
                 if seen then seen[guid] = true end
@@ -403,7 +474,7 @@ local function ScanArrivals()
 end
 
 function SyncWatcher()
-    local want = mailOpen and (next(expected) ~= nil or OnTheirWay())
+    local want = mailOpen and (ExpectsAny() or OnTheirWay())
     if want == watching then return end
     watching = want
     if not watcher then
@@ -418,12 +489,17 @@ end
 local function OnTakeFromMail(mailIndex, attachIndex)
     if not mailOpen or not GetInboxHeaderInfo then return end
     local subject = select(4, GetInboxHeaderInfo(mailIndex))
-    if type(subject) ~= "string" or subject:sub(1, #SUBJECT) ~= SUBJECT then return end
+    if type(subject) ~= "string" then return end
+    local route
+    for _, r in ipairs(ROUTES) do
+        if subject:sub(1, #r.subject) == r.subject then route = r end
+    end
+    if not route then return end
     if not seen then seen = SnapshotBags() end -- the items arrive after the server answers
     local first, last = attachIndex or 1, attachIndex or MAX_RECEIVE
     for i = first, last do
         local itemID = select(2, GetInboxItem(mailIndex, i))
-        if itemID then Expect(itemID, 1) end
+        if itemID then Expect(route, itemID, 1) end
     end
     SyncWatcher()
 end
@@ -432,37 +508,41 @@ if TakeInboxItem then hooksecurefunc("TakeInboxItem", OnTakeFromMail) end
 if AutoLootMailItem then hooksecurefunc("AutoLootMailItem", function(mailIndex) OnTakeFromMail(mailIndex) end) end
 
 ---------------------------------------------------------------------------
--- The button below the mail window
+-- The buttons below the mail window (one per route)
 ---------------------------------------------------------------------------
 
 local function ButtonOnEnter(self)
+    local route = self.route
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-    local to = Recipient()
-    GameTooltip:AddLine("Mail to your disenchanter (BagPlanner)", 1, 1, 1)
-    GameTooltip:AddLine(("Sends the items marked for disenchanting that this character can mail (not soulbound) "
+    local to = Recipient(route)
+    GameTooltip:AddLine(("Mail to your %s (BagPlanner)"):format(route.who), 1, 1, 1)
+    GameTooltip:AddLine(("Sends the items marked %s that this character can mail (not soulbound) "
         .. "to %s, up to %d per mail. Postage applies. When %s takes them out of the mail, BagPlanner marks "
-        .. "them for disenchanting there."):format(to or "your disenchanter", MAX_ATTACH, to or "they"),
-        0.6, 0.6, 0.6, true)
-    if not ns.GetDisenchanter() then
-        GameTooltip:AddLine("Set your disenchanter on the Disenchanting page of the BagPlanner settings, or type "
-            .. "their name in To: and click.", 1, 0.82, 0, true)
+        .. "them %s there."):format(route.purpose, to or ("your " .. route.who), MAX_ATTACH, to or "that character",
+        route.purpose), 0.6, 0.6, 0.6, true)
+    if not GetName(route) then
+        GameTooltip:AddLine(("Set your %s on the %s page of the BagPlanner settings, or type "
+            .. "their name in To: and click."):format(route.who, route.page), 1, 0.82, 0, true)
     end
     GameTooltip:Show()
 end
 
-function UpdateMailButton()
-    if not mailButton then return end
-    local show = SendFormShown() and (session ~= nil or DisenchantMarks.count > 0)
-    local to = Recipient()
-    -- An enchanter without a disenchanter set disenchants its marks itself: no button.
-    if show and not session and (not to and ns.KnowsDisenchant() or to and IsSelf(to)) then show = false end
-    local n = show and #Collect() or 0
-    if n == 0 and not session then show = false end
+-- Returns whether the route's button shows.
+local function UpdateMailButton(route, mailButton)
+    local mine = session ~= nil and session.route == route
+    local show = SendFormShown() and (mine or route.set.count > 0)
+    local to = Recipient(route)
+    -- Without a name set, an enchanter disenchants its marks itself, and everyone lists their own auctions.
+    if show and not mine and (not to and (not route.typedTo or ns.KnowsDisenchant()) or to and IsSelf(to)) then
+        show = false
+    end
+    local n = show and #Collect(route) or 0
+    if n == 0 and not mine then show = false end
     if not show then
         mailButton:Hide()
-        return
+        return false
     end
-    local text, enabled = Mailer:ButtonState(n)
+    local text, enabled = Mailer:ButtonState(route.key, n)
     mailButton:SetText(text)
     -- Fit the text, but never reach over the Inbox / Send Mail tabs to the left of the button (a long
     -- name is cut short with "..."; the tooltip names the recipient).
@@ -478,27 +558,49 @@ function UpdateMailButton()
     fs:SetWordWrap(false)
     mailButton:SetEnabled(enabled)
     mailButton:Show()
+    return true
 end
 
-local function CreateMailButton()
-    if mailButton or not (SendMailFrame and MailFrame) then return end
-    mailButton = CreateFrame("Button", "BagPlannerMailButton", SendMailFrame, "UIPanelButtonTemplate")
+-- Both at once: the second one goes below the first.
+function UpdateMailButtons()
+    if not mailButtons then return end
+    local y = -2
+    for _, route in ipairs(ROUTES) do
+        local mailButton = mailButtons[route]
+        if UpdateMailButton(route, mailButton) then
+            mailButton:ClearAllPoints()
+            mailButton:SetPoint("TOPRIGHT", MailFrame, "BOTTOMRIGHT", 0, y)
+            y = y - 22
+        end
+    end
+end
+
+local function CreateMailButton(route)
+    local mailButton = CreateFrame("Button", route.button, SendMailFrame, "UIPanelButtonTemplate")
+    mailButton.route = route
     mailButton:SetHeight(20)
     mailButton:SetNormalFontObject(GameFontNormalSmall)
     mailButton:SetHighlightFontObject(GameFontHighlightSmall)
     mailButton:SetDisabledFontObject(GameFontDisableSmall)
     mailButton:SetPoint("TOPRIGHT", MailFrame, "BOTTOMRIGHT", 0, -2)
-    mailButton:SetScript("OnClick", function() Mailer:Start() end)
+    mailButton:SetScript("OnClick", function() Mailer:Start(route.key) end)
     mailButton:SetScript("OnEnter", ButtonOnEnter)
     mailButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
     if mailButton.SetMotionScriptsWhileDisabled then mailButton:SetMotionScriptsWhileDisabled(true) end
     mailButton:Hide()
-    SendMailFrame:HookScript("OnShow", function() UpdateMailButton() RefreshUI() end)
+    return mailButton
+end
+
+local function CreateMailButtons()
+    if mailButtons or not (SendMailFrame and MailFrame) then return end
+    mailButtons = {}
+    for _, route in ipairs(ROUTES) do mailButtons[route] = CreateMailButton(route) end
+    SendMailFrame:HookScript("OnShow", RefreshUI)
     SendMailFrame:HookScript("OnHide", RefreshUI)
     -- Without a disenchanter set, the button offers the name typed in To:.
     if SendMailNameEditBox then
         SendMailNameEditBox:HookScript("OnTextChanged", function()
-            if not ns.GetDisenchanter() then UpdateMailButton() end
+            if not ns.GetDisenchanter() then UpdateMailButtons() end
         end)
     end
 end
@@ -511,15 +613,16 @@ ns.OnMarksChanged(function() if mailOpen then RefreshUI() end end)
 
 ns.RegisterEvent("MAIL_SHOW", function()
     mailOpen = true
-    CreateMailButton()
+    CreateMailButtons()
     SyncWatcher()
     RefreshUI()
     -- A reminder when there is something to mail (the button sits on the Send Mail tab).
-    local to = ns.GetDisenchanter()
-    if to and not IsSelf(to) and DisenchantMarks.count > 0 and not SendFormShown() then
-        local n = #Collect()
+    if SendFormShown() then return end
+    for _, route in ipairs(ROUTES) do
+        local to = Mailer:OtherRecipient(route.key)
+        local n = to and #Collect(route) or 0
         if n > 0 then
-            ns.Print(("%d item(s) marked for disenchanting can be mailed to %s: open the Send Mail tab."):format(n, to))
+            ns.Print(("%d item(s) marked %s can be mailed to %s: open the Send Mail tab."):format(n, route.purpose, to))
         end
     end
 end)
@@ -528,11 +631,14 @@ ns.RegisterEvent("MAIL_CLOSED", function()
     if not mailOpen then return end -- fires twice on some clients
     mailOpen = false
     if session then Finish("The mailbox closed.") end
-    if arrived > 0 then
-        ns.Print(("Marked %d item(s) from your mail for disenchanting."):format(arrived))
+    for _, route in ipairs(ROUTES) do
+        if arrived[route] > 0 then
+            ns.Print(("Marked %d item(s) from your mail %s."):format(arrived[route], route.purpose))
+        end
+        arrived[route] = 0
+        wipe(expected[route])
     end
-    arrived, seen = 0, nil
-    wipe(expected)
+    seen = nil
     SyncWatcher()
     RefreshUI()
 end)

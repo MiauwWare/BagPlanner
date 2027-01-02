@@ -1,6 +1,6 @@
 -- BagPlanner: Planner (Auto-plan)
--- Decides, for every item in the carried bags, whether to sell it, disenchant it or keep it, from the
--- player's rules. PlanList.lua shows the plan (the Auto-plan tab); Plan.Apply() makes the marks match.
+-- Decides, for every item in the carried bags, whether to auction it, sell it, disenchant it or keep it,
+-- from the player's rules. PlanList.lua shows the plan (the Auto-plan tab); Plan.Apply() makes the marks match.
 --
 -- The rules are ONE table, ns.PLAN_RULES: the settings page "Auto-plan" (Settings.lua) and the tab's
 -- Rules view (PlanList.lua) are both drawn from it. A new rule = an entry there + a DEFAULTS value
@@ -28,7 +28,9 @@
 --      upgrades (gear)
 --   3. the item's category: junk, gear, materials, consumables, recipes, other (each on/off, a max
 --      quality, the auction house check: a percentage of what the item earns otherwise AND a
---      minimum profit, after the auction house's cut)
+--      minimum profit, after the auction house's cut). Reached: marked for the auction house, or kept
+--      with planAuction off. With planSellVendor off, what would be sold is kept.
+-- Auctioneer.lua asks the same check (Plan.AuctionVerdict) with the real price before it lists an item.
 --
 -- Materials your professions use are learned from the profession windows (Compat.ProfessionWindow),
 -- stored account-wide per character (db.planReagents), so an alt can keep what its main crafts with.
@@ -72,6 +74,8 @@ local AH_CUT = 0.05
 
 local GOLD_ICON = "|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:2:0|t"
 local SILVER_ICON = "|TInterface\\MoneyFrame\\UI-SilverIcon:0:0:2:0|t"
+ns.GOLD_ICON, ns.SILVER_ICON = GOLD_ICON, SILVER_ICON
+ns.COPPER_ICON = "|TInterface\\MoneyFrame\\UI-CopperIcon:0:0:2:0|t"
 
 local QUALITY_NAMES = { [0] = "Poor", "Common", "Uncommon", "Rare", "Epic" }
 ns.PLAN_QUALITY_NAMES = QUALITY_NAMES
@@ -85,11 +89,15 @@ end
 
 ns.PLAN_RULES = {
     { section = "What to plan" },
+    { key = "planSellVendor", type = "bool", label = "Sell to vendors", short = "Sell to vendors",
+        tooltip = "Mark items for sale at your next vendor. Turn this off to keep everything that would go to a "
+            .. "vendor: the plan then only uses the auction house and disenchanting." },
     { key = "planJunk", type = "bool", label = "Plan junk (grey items)", short = "Junk (grey items)",
         tooltip = "Sell grey items." },
     { key = "planGear", type = "bool", label = "Plan gear (weapons and armor)", short = "Gear (weapons and armor)",
-        tooltip = "Sell or disenchant gear, whichever earns more (the vendor-or-disenchant advice). With "
-            .. "disenchant planning off or without Auctionator, gear is sold." },
+        tooltip = "Sell or disenchant gear, whichever earns more (the vendor-or-disenchant advice), or auction "
+            .. "it when that pays well enough (see Auction house). With disenchant planning off or without "
+            .. "Auctionator, gear is sold." },
     { key = "planGearMaxQuality", type = "quality", parent = "planGear", label = "Plan gear up to", short = "Up to",
         tooltip = "Better gear than this is kept." },
     { key = "planMaterials", type = "bool", label = "Plan materials (trade goods, reagents, gems)",
@@ -132,27 +140,32 @@ ns.PLAN_RULES = {
             .. "it to them. Each of them must have opened its profession windows once with BagPlanner." },
 
     { section = "Auction house" },
-    { key = "planCheckAH", type = "bool", label = "Keep items worth more on the auction house",
-        short = "Keep items worth more there",
-        tooltip = "Keep items the auction house pays well for, so you can sell them there: its price (after "
-            .. "the auction house's 5% cut) must reach the percentage AND earn the minimum profit below. "
-            .. "Compared with a vendor's price; for gear, with whatever pays more, a vendor or disenchanting. "
-            .. "Uses Auctionator's latest scan. Soulbound items can't be auctioned, so this never keeps them." },
+    { key = "planCheckAH", type = "bool", label = "Compare with the auction house",
+        short = "Compare with the auction house",
+        tooltip = "Look for items the auction house pays well for: its price (after the auction house's 5% cut) "
+            .. "must reach the percentage AND earn the minimum profit below. Compared with a vendor's price; for "
+            .. "gear, with whatever pays more, a vendor or disenchanting. Uses Auctionator's latest scan. "
+            .. "Soulbound items can't be auctioned, so they are never compared.\n\nThe Auctions tab uses the same "
+            .. "two limits with the real price, right before it lists an item." },
+    { key = "planAuction", type = "bool", parent = "planCheckAH", label = "Mark items worth more there for the auction house",
+        short = "Mark them for the auction house",
+        tooltip = "Items the auction house pays well enough for are marked for it: the Auctions tab lists them "
+            .. "when you are there, or mails them to your auction character. When off, they are only kept." },
     { key = "planAHPercent", type = "number", unit = "%", parent = "planCheckAH", min = 100, max = 1000, step = 10,
         label = "Worth more from (% of vendor price)", short = "From (% of vendor price)",
         tooltip = "An item whose auction price, after the 5% cut, is at least this percentage of its vendor "
-            .. "price is kept (if it also earns the minimum profit). 200% = the auction house pays twice what "
+            .. "price goes to the auction house (if it also earns the minimum profit). 200% = the auction house pays twice what "
             .. "a vendor does. For gear that disenchants for more than a vendor pays, the disenchant value "
             .. "counts instead." },
     { key = "planAHMinProfitGold", type = "number", unit = GOLD_ICON, parent = "planCheckAH", min = 0, max = 1000,
         step = 1, label = "Minimum auction house profit (gold)", short = "And earns at least",
-        tooltip = "Only keep an item for the auction house when it earns at least this much more there, after "
+        tooltip = "Only use the auction house for an item when it earns at least this much more there, after "
             .. "the 5% cut (gold and silver together, for the whole stack), than at a vendor, or for gear, than "
             .. "the better of a vendor and disenchanting. Smaller gains are sold or disenchanted: not worth the "
             .. "trip. 0 gold 0 silver = no minimum." },
     { key = "planAHMinProfitSilver", type = "number", unit = SILVER_ICON, parent = "planCheckAH", min = 0, max = 99,
         step = 1, joins = "planAHMinProfitGold", label = "Minimum auction house profit (silver)",
-        tooltip = "The silver part of the minimum profit (see the gold row): an item is kept for the "
+        tooltip = "The silver part of the minimum profit (see the gold row): an item goes to the "
             .. "auction house only when it earns at least that much more there." },
     { key = "planSellNoPrice", type = "bool", parent = "planCheckAH",
         label = "Sell materials and other items without an auction price", short = "Sell items without a price",
@@ -447,14 +460,58 @@ end
 -- Deciding
 ---------------------------------------------------------------------------
 
-local MARK_WORDS = { sell = "for sale", disenchant = "for disenchanting", bank = "for the bank" }
+local MARK_WORDS = { sell = "for sale", disenchant = "for disenchanting", bank = "for the bank",
+    auction = "for the auction house" }
 local AH_GROUP = "worth more on the auction house" -- the Kept group of every "AH n%" item
+
+-- Does this auction price (for ONE) pay enough, against base = what one of the item earns otherwise? The
+-- player's limits: planAHPercent % of base, and the minimum profit for the whole stack, both after the
+-- auction house's cut. With planCheckAH off only "not less than base" counts. Returns "ok", "below" (it
+-- earns more elsewhere), "percent" or "profit" (that limit isn't reached); then the price after the cut,
+-- its percentage of base (nil without a base) and the whole stack's profit.
+function Plan.AuctionVerdict(price, base, count)
+    local db = ns.db
+    local net = floor(price * (1 - AH_CUT))
+    local profit = (net - base) * count
+    local pct = base > 0 and floor(net * 100 / base + 0.5) or nil
+    local verdict = "ok"
+    if net < base then
+        verdict = "below"
+    elseif db.planCheckAH then
+        if net < base * (tonumber(db.planAHPercent) or 200) / 100 then
+            verdict = "percent"
+        elseif profit < Money(db, "planAHMinProfitGold", "planAHMinProfitSilver") then
+            verdict = "profit"
+        end
+    end
+    return verdict, net, pct, profit
+end
+
+-- The vendor-or-disenchant advice for gear in the bags, and what one of it earns that way (base;
+-- baseWords names it when it isn't the vendor price). canDE: disenchanting was considered at all.
+local function GearAdvice(bag, slot, link, count, quality, vendor, info)
+    local canDE = ns.IsDisenchantEnabled() and ns.HasDisenchantPrices() and ns.IsDisenchantableLink(link, quality)
+    local best, de
+    if canDE then best, de = ns.GetBagAdvice(bag, slot, link, count, quality) end
+    local deOK = best == "disenchant" and ns.CheckDisenchantable(bag, slot, info)
+    if deOK then return math.max(vendor, floor(de / count)), "the disenchant value", canDE, best, de, true end
+    return vendor, nil, canDE, best, de, false
+end
+
+-- What ONE of the item in this bag slot earns without the auction house (Auctioneer.lua): the vendor
+-- price, or for gear the disenchant value when that is higher (then baseWords names it).
+function Plan.AuctionBase(bag, slot, info)
+    local link = info.hyperlink
+    local vendor = info.hasNoValue and 0 or ns.GetSellPrice(link)
+    local base, baseWords = GearAdvice(bag, slot, link, info.stackCount or 1, info.quality, vendor, info)
+    return base, baseWords
+end
 
 -- The auction house check, against base = what ONE of the item earns otherwise (> 0): the vendor
 -- price, or for gear that disenchants for more, the disenchant value (baseWords names it). The
 -- auction price counts after the auction house's cut. The item is kept when that is at least
 -- planAHPercent % of base AND the whole stack earns at least the minimum profit more there. Returns
---   "keep", note, detail, group  worth more on the auction house
+--   "pays", note, detail, net    worth more on the auction house (net: for one, after the cut)
 --   "lowprofit", nil, detail     the percentage is reached, the profit is not (the item may go)
 --   "noprice"                    Auctionator has no price
 --   nil                          it may go; also for bound items (they can't be auctioned)
@@ -465,23 +522,27 @@ local function AuctionCheck(ctx, e, base, bound, baseWords)
     local ah = ns.GetAuctionPrice(e.link, e.itemID)
     if not ah then return "noprice" end
     stats.ahFound = stats.ahFound + 1
-    local net = floor(ah * (1 - AH_CUT))
-    if net < base * ctx.factor then return nil end
-    local pct = floor(net * 100 / base + 0.5)
-    local profit = (net - base) * e.count
+    local verdict, net, pct, profit = Plan.AuctionVerdict(ah, base, e.count)
+    if verdict == "below" or verdict == "percent" then return nil end
     local each = ("The auction house pays %s each (%s after its %d%% cut): %d%% of %s (%s)"):format(
         CoinText(ah), CoinText(net), floor(AH_CUT * 100 + 0.5), pct, baseWords or "the vendor price", CoinText(base))
-    if profit < ctx.minProfit then
+    if verdict == "profit" then
         return "lowprofit", nil, ("%s, but that is %s, less than your minimum profit (%s)."):format(
             each, profit > 0 and ("only " .. CoinText(profit) .. " more") or "no more", CoinText(ctx.minProfit))
     end
-    return "keep", ("AH %d%%"):format(pct), each .. ".", AH_GROUP
+    return "pays", ("AH %d%%"):format(pct), each .. ".", net
+end
+
+-- An item the auction house pays enough for: marked for it, or kept (planAuction off). Decide's returns.
+local function ToAuction(ctx, e, note, detail, net)
+    if ctx.planAuction then return "auction", net * e.count, nil, detail end
+    return nil, nil, note, detail, AH_GROUP
 end
 
 -- Materials and other items: the auction house decides. Returns action, value, note, detail, group.
 local function SellUnlessAuction(ctx, e, vendor, bound)
-    local verdict, note, detail, group = AuctionCheck(ctx, e, vendor, bound)
-    if verdict == "keep" then return nil, nil, note, detail, group end
+    local verdict, note, detail, net = AuctionCheck(ctx, e, vendor, bound)
+    if verdict == "pays" then return ToAuction(ctx, e, note, detail, net) end
     if verdict == "noprice" and not ctx.sellNoPrice then
         return nil, nil, "no AH price", "Auctionator has no price for it, so you may be able to auction it. "
             .. "(Rules: Sell items without a price.)"
@@ -515,23 +576,18 @@ local function DecideGear(ctx, e, info, vendor, bound, equipLoc)
     local sellValue = vendor * e.count
     -- The vendor-or-disenchant advice comes first: the auction house is compared with whatever the
     -- item earns otherwise, so gear that disenchants for more isn't kept for a smaller auction price.
-    local deEnabled = ns.IsDisenchantEnabled()
-    local canDE = deEnabled and ns.HasDisenchantPrices() and ns.IsDisenchantableLink(e.link, e.quality)
-    local best, de
-    if canDE then
-        best, de = ns.GetBagAdvice(e.bag, e.slot, e.link, e.count, e.quality)
-        if de or best ~= "vendor" then -- (a soulbound item on a "tradable only" character asks for no price)
-            stats.deAsked = stats.deAsked + 1
-            if de then stats.deFound = stats.deFound + 1 end
-        end
+    local base, baseWords, canDE, best, de, deOK = GearAdvice(e.bag, e.slot, e.link, e.count, e.quality, vendor, info)
+    if canDE and (de or best ~= "vendor") then -- (a soulbound item on a "tradable only" character asks for no price)
+        stats.deAsked = stats.deAsked + 1
+        if de then stats.deFound = stats.deFound + 1 end
     end
-    local deOK = best == "disenchant" and ns.CheckDisenchantable(e.bag, e.slot, info)
-    local base, baseWords = vendor, nil
-    if deOK then base, baseWords = math.max(vendor, floor(de / e.count)), "the disenchant value" end
-    local verdict, ahNote, ahDetail, ahGroup = AuctionCheck(ctx, e, base, bound, baseWords)
-    if verdict == "keep" then return nil, nil, ahNote, ahDetail, ahGroup end
+    local verdict, ahNote, ahDetail, net = AuctionCheck(ctx, e, base, bound, baseWords)
+    -- (With an unknown disenchant value nobody can say the auction house pays more: kept, below.)
+    if verdict == "pays" and not (ctx.planAuction and canDE and best == nil) then
+        return ToAuction(ctx, e, ahNote, ahDetail, net)
+    end
     if not canDE then
-        if not deEnabled and ns.IsDisenchantableLink(e.link, e.quality) then
+        if not ns.IsDisenchantEnabled() and ns.IsDisenchantableLink(e.link, e.quality) then
             stats.deOffGear = stats.deOffGear + 1
         end
         return "sell", sellValue, nil, ahDetail
@@ -549,14 +605,8 @@ local function DecideGear(ctx, e, info, vendor, bound, equipLoc)
     return nil, nil, "no DE price", "Auctionator has no price yet for what it disenchants into: scan the auction house."
 end
 
--- Returns action ("sell" / "disenchant" / nil = keep), value (copper, for an action), note (short,
--- the row's right column, for a kept item), detail (tooltip), group (the Kept group, when it isn't the
--- note itself: notes like "AH 240%" differ per item).
-local function Decide(ctx, e, info)
+local function DecideByRules(ctx, e, info)
     local db = ctx.db
-    if e.mark and not e.auto then
-        return nil, nil, "marked by you", ("You marked it %s yourself: Auto-plan leaves it alone."):format(MARK_WORDS[e.mark] or "")
-    end
     local listed = KeepListReason(e.itemID)
     if listed then return nil, nil, listed, "Every copy is kept, on all your characters. Right-click to change it." end
     if ctx.skip[e.guid] then
@@ -595,6 +645,7 @@ local function Decide(ctx, e, info)
     end
     local bound = info.isBound
     if bound == nil then bound = not ns.IsBagItemMailable(e.bag, e.slot, e.link) end
+    bound = bound or not ns.IsBagItemAuctionable(e.bag, e.slot, e.link) -- (account-bound: mailable, not auctionable)
 
     if e.quality == 0 then
         if not db.planJunk then return nil, nil, "junk is off", "Junk isn't planned (Rules)." end
@@ -617,8 +668,8 @@ local function Decide(ctx, e, info)
                 return nil, nil, "not outleveled", "Only consumables 10+ levels below you are planned (Rules)."
             end
         end
-        local verdict, note, detail, group = AuctionCheck(ctx, e, vendor, bound)
-        if verdict == "keep" then return nil, nil, note, detail, group end
+        local verdict, note, detail, net = AuctionCheck(ctx, e, vendor, bound)
+        if verdict == "pays" then return ToAuction(ctx, e, note, detail, net) end
         return "sell", vendor * e.count, nil, detail
     end
     if classID == C_RECIPE then
@@ -626,8 +677,8 @@ local function Decide(ctx, e, info)
         if db.planRecipesKnownOnly and not ns.TooltipHasBagLine(e.bag, e.slot, ITEM_SPELL_KNOWN) then
             return nil, nil, "not known yet", "Only recipes you already know are planned (Rules)."
         end
-        local verdict, note, detail, group = AuctionCheck(ctx, e, vendor, bound)
-        if verdict == "keep" then return nil, nil, note, detail, group end
+        local verdict, note, detail, net = AuctionCheck(ctx, e, vendor, bound)
+        if verdict == "pays" then return ToAuction(ctx, e, note, detail, net) end
         return "sell", vendor * e.count, nil, detail
     end
     if not db.planOther then return nil, nil, "other items are off", "Other items aren't planned (Rules)." end
@@ -636,13 +687,25 @@ local function Decide(ctx, e, info)
     return SellUnlessAuction(ctx, e, vendor, bound)
 end
 
+-- Returns action ("auction" / "sell" / "disenchant" / nil = keep), value (copper, for an action; for an
+-- auction after the cut), note (short, the row's right column, for a kept item), detail (tooltip), group
+-- (the Kept group, when it isn't the note itself: notes like "AH 240%" differ per item).
+local function Decide(ctx, e, info)
+    local action, value, note, detail, group = DecideByRules(ctx, e, info)
+    if action == "sell" and not ctx.db.planSellVendor then
+        return nil, nil, "selling to vendors is off", Details("It would be sold, but selling to vendors is off (Rules).", detail)
+    end
+    return action, value, note, detail, group
+end
+
 ---------------------------------------------------------------------------
 -- The plan
 ---------------------------------------------------------------------------
 
 local SETS -- kind -> mark set, filled on first use (the sets exist; Core.lua loads first)
 local function Sets()
-    SETS = SETS or { sell = ns.SellMarks, disenchant = ns.DisenchantMarks, bank = ns.BankMarks }
+    SETS = SETS or { sell = ns.SellMarks, disenchant = ns.DisenchantMarks, bank = ns.BankMarks,
+        auction = ns.AuctionMarks }
     return SETS
 end
 
@@ -670,18 +733,19 @@ local function CarriedGUIDs()
 end
 
 -- One pass over the carried bags. Returns
---   { entries = { e, ... }, byGUID = { [guid] = e }, sell = n, disenchant = n, sellValue, deValue,
+--   { entries = { e, ... }, byGUID = { [guid] = e }, sell = n, disenchant = n, auction = n, sellValue,
+--     deValue, aucValue,
 --     skipped = n, adds = n, removes = n, stats = { ahAsked, ahFound, deAsked, deFound, deOffGear } }
 -- e: guid, bag, slot, link, itemID, count, quality, icon, name, inBags, mark (kind or nil), auto,
---    action ("sell" / "disenchant" / nil), value, note, detail, group (kept items: the Kept group),
+--    action ("auction" / "sell" / "disenchant" / nil), value, note, detail, group (kept items: the Kept group),
 --    skipped (planned, but skipped for now: not counted, not marked), change ("add" / "remove" / nil).
--- sell / disenchant / sellValue / deValue / adds count only what Apply would act on.
+-- sell / disenchant / auction / the values / adds count only what Apply would act on.
 -- stats: auction prices asked for / found, disenchant values asked for / found, gear sold only
 -- because disenchant planning is off (PlanList.lua's notices).
 function Plan.Build()
     local stats = { ahAsked = 0, ahFound = 0, deAsked = 0, deFound = 0, deOffGear = 0 }
-    local plan = { entries = {}, byGUID = {}, sell = 0, disenchant = 0, sellValue = 0, deValue = 0,
-        skipped = 0, adds = 0, removes = 0, stats = stats }
+    local plan = { entries = {}, byGUID = {}, sell = 0, disenchant = 0, auction = 0, sellValue = 0, deValue = 0,
+        aucValue = 0, skipped = 0, adds = 0, removes = 0, stats = stats }
     local db, char = ns.db, ns.char
     if not (db and char) then return plan end
     local ctx = {
@@ -689,7 +753,7 @@ function Plan.Build()
         stats = stats,
         skip = char.planSkip,
         checkAH = db.planCheckAH,
-        factor = (tonumber(db.planAHPercent) or 200) / 100,
+        planAuction = db.planAuction and ns.Compat.HasAuctionHouse(),
         sellNoPrice = db.planSellNoPrice,
         -- copper the whole stack must earn more on the auction house to be kept for it
         minProfit = Money(db, "planAHMinProfitGold", "planAHMinProfitSilver"),
@@ -721,6 +785,7 @@ function Plan.Build()
                 elseif e.action then
                     plan[e.action] = plan[e.action] + 1
                     if e.action == "sell" then plan.sellValue = plan.sellValue + (e.value or 0)
+                    elseif e.action == "auction" then plan.aucValue = plan.aucValue + (e.value or 0)
                     else plan.deValue = plan.deValue + (e.value or 0) end
                     if not (e.auto and e.mark == e.action) then
                         e.change = "add"
@@ -748,7 +813,7 @@ function Plan.Apply(quiet, maxSellValue)
     if not ns.char then return 0, 0 end
     local plan = Plan.Build()
     local sets = Sets()
-    local added, removed, failed, waiting, firstReason = { sell = 0, disenchant = 0 }, 0, 0, 0, nil
+    local added, removed, failed, waiting, firstReason = { sell = 0, disenchant = 0, auction = 0 }, 0, 0, 0, nil
     local undo = { added = {}, removed = {} }
     for _, e in ipairs(plan.entries) do
         if e.change == "add" then
@@ -774,14 +839,15 @@ function Plan.Apply(quiet, maxSellValue)
             end
         end
     end
-    local nAdded = added.sell + added.disenchant
+    local nAdded = added.sell + added.disenchant + added.auction
     if not quiet and ns.db then ns.db.planHelpSeen = true end -- the tab's "how it works" line has done its job
     if nAdded + removed > 0 then
         lastApply = undo
         local parts = {}
+        if added.auction > 0 then parts[#parts + 1] = added.auction .. " for the auction house" end
         if added.sell > 0 then parts[#parts + 1] = added.sell .. " for sale" end
         if added.disenchant > 0 then parts[#parts + 1] = added.disenchant .. " for disenchanting" end
-        local text = nAdded > 0 and ("marked " .. table.concat(parts, " and ")) or ""
+        local text = nAdded > 0 and ("marked " .. table.concat(parts, ", ")) or ""
         if removed > 0 then
             text = text .. (text ~= "" and "; " or "") .. ("removed %d mark%s it no longer plans"):format(removed, removed == 1 and "" or "s")
         end

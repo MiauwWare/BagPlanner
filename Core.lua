@@ -21,6 +21,8 @@ ns.DEFAULTS = {
     -- Mark-for-bank key, same rules. Not "B": that opens / closes the bags, and is pressed while the
     -- cursor is still over a bag item. "N" (talents) is rarely pressed there.
     bankKeybind = "N",
+    -- Mark-for-the-auction-house key, same rules. "G" for gold: next to the others, no movement key.
+    ahKeybind = "G",
     autoSell = true,    -- sell marked items automatically when a merchant opens
     announce = true,    -- chat summary after selling
     -- Sell marked items that can still be traded (loot trade timer) without asking. Off: BagPlanner
@@ -28,7 +30,15 @@ ns.DEFAULTS = {
     sellTradeable = false,
     autoDeposit = true,     -- put marked items in the bank automatically when the bank opens
     announceDeposit = true, -- chat summary after depositing (problems are always reported)
-    showOverlay = true, -- coin / disenchant / bank icon on marked bag slots
+    -- Selling on the auction house (Auctioneer.lua).
+    ahUndercutType = "fixed",   -- below the cheapest listing of someone else: "fixed" or "percent"
+    ahUndercutGold = 0,         -- fixed: this much less, each
+    ahUndercutSilver = 1,
+    ahUndercutCopper = 0,
+    ahUndercutPercent = 1,      -- percent: this much less
+    ahDuration = 2,             -- 1 = 12 hours, 2 = 24, 3 = 48 (what C_AuctionHouse.PostItem takes)
+    announceAuctions = true,    -- chat summary after listing (problems are always reported)
+    showOverlay = true, -- coin / disenchant / bank / auction icon on marked bag slots
     showHint = false,   -- "press <key> to mark" line on unmarked bag tooltips
     showAdvice = true,  -- "Best: vendor / disenchant" line on disenchantable bag items (needs Auctionator)
     showBreakdown = true, -- what a disenchantable bag item disenchants into, with chances and values
@@ -42,6 +52,7 @@ ns.DEFAULTS = {
     planConsumablesOutleveled = true, -- ...only ones 10+ levels below you
     planRecipes = false,             -- recipes...
     planRecipesKnownOnly = true,     -- ...only ones you already know
+    planSellVendor = true,           -- sell to vendors at all (off: what would be sold is kept)
     planOther = true,                -- everything else that isn't always kept: sell when the AH pays too little
     planOtherMaxQuality = 1,         -- ...up to Common
     planKeepSets = true,             -- keep items in an equipment set
@@ -49,7 +60,8 @@ ns.DEFAULTS = {
     planKeepOpenable = true,         -- keep items you can open (clams, loot bags) and locked boxes
     planKeepProfMats = true,         -- keep materials a recipe of this character uses (planReagents)
     planKeepProfMatsAlts = true,     -- ...and those of this player's other characters on this realm
-    planCheckAH = true,              -- keep items the AH pays at least planAHPercent % of the vendor price for
+    planCheckAH = true,              -- compare with the AH: does it pay at least planAHPercent % of the vendor price?
+    planAuction = true,              -- ...then mark the item for the auction house (off: keep it)
     planAHPercent = 200,             -- (gear: of the better of vendor and disenchant value)
     planAHMinProfitGold = 0,         -- ...and that earn at least this much more there (whole stack;
     planAHMinProfitSilver = 0,       --    0 + 0 = no minimum)
@@ -65,13 +77,16 @@ ns.DEFAULTS = {
     -- Mailing disenchanting to an enchanter (Mailer.lua). Per realm: [realm] = the full name
     -- ("First Surname" on WoW Forever, "Name" or "Name-Realm" on Retail).
     deMailTo = {},
-    -- Items mailed for disenchanting, still on their way: [itemGUID] = { itemID, link, to, at }. The
-    -- character that takes one out of the mail marks it for disenchanting. Dropped after 31 days.
+    -- The auction character: same, for items marked for the auction house.
+    aucMailTo = {},
+    -- Items mailed for disenchanting or for the auction house, still on their way: [itemGUID] = { itemID,
+    -- link, to, from, at, kind } (kind: "auction", or nil = disenchanting). The character that takes one
+    -- out of the mail marks it again. Dropped after 31 days.
     deMailed = {},
     showMinimap = true, -- minimap button (left-click: list window, right-click: settings)
     minimapAngle = 225, -- degrees around the minimap
     listWindow = {},    -- list window: point, relPoint, x, y, height
-    listTab = "sell",   -- list window tab last shown: "sell", "disenchant", "bank" or "plan"
+    listTab = "sell",   -- list window tab last shown: "sell", "auction", "disenchant", "bank" or "plan"
     showWhatsNew = true,    -- open the What's new window once after an update (off: a chat line)
     changelogWindow = {},   -- What's new window: point, relPoint, x, y, tall (height, once resized)
     -- lastSeenVersion (no default): the addon version the player last logged in with
@@ -81,7 +96,8 @@ ns.DEFAULTS = {
 ns.CHAR_DEFAULTS = {
     marks = {},     -- marked for sale:          [itemGUID] = { itemID, link, count, markedAt }
     deMarks = {},   -- marked for disenchanting: same shape
-    bankMarks = {}, -- marked for the bank:      same shape. An item is in at most one of the three.
+    bankMarks = {}, -- marked for the bank:      same shape
+    aucMarks = {},  -- marked for the auction house: same shape. An item is in at most one of the four.
     -- A mark made by Auto-plan has auto = true in its entry (Planner.lua owns those: it adds and removes
     -- them; marks you make yourself are never touched by it).
     planSkip = {},  -- [itemGUID] = time: "keep this one" (or you removed Auto-plan's mark): not planned again
@@ -180,10 +196,11 @@ end
 ---------------------------------------------------------------------------
 -- Mark sets
 ---------------------------------------------------------------------------
--- Three sets of marks per character, same rules (per GUID, persistent, one-shot):
+-- Four sets of marks per character, same rules (per GUID, persistent, one-shot):
 --   ns.SellMarks        (ns.char.marks)      sold at the next vendor (Seller.lua)
 --   ns.DisenchantMarks  (ns.char.deMarks)    disenchanted from the disenchant list (DisenchantList.lua)
 --   ns.BankMarks        (ns.char.bankMarks)  put in the bank at the next bank visit (Depositor.lua)
+--   ns.AuctionMarks     (ns.char.aucMarks)   listed on the auction house (Auctioneer.lua), or mailed there
 -- An item instance is in at most one set: marking it in one removes it from the others.
 -- Each set caches its count, so every hot path returns at once when the set is empty.
 
@@ -348,18 +365,21 @@ end
 local SellMarks = NewMarkSet("sell", "marks", CanSell)
 local DisenchantMarks = NewMarkSet("disenchant", "deMarks") -- validate: ns.CheckDisenchantable
 local BankMarks = NewMarkSet("bank", "bankMarks", CanDeposit)
+local AuctionMarks = NewMarkSet("auction", "aucMarks") -- validate: ns.CheckAuctionable
 ns.SellMarks, ns.DisenchantMarks, ns.BankMarks = SellMarks, DisenchantMarks, BankMarks
 VP.SellMarks, VP.DisenchantMarks, VP.BankMarks = SellMarks, DisenchantMarks, BankMarks
+ns.AuctionMarks, VP.AuctionMarks = AuctionMarks, AuctionMarks
 
--- "sell", "bank", "disenchant" or nil for bag/slot, with one GUID lookup (bag overlays).
+-- "sell", "bank", "auction", "disenchant" or nil for bag/slot, with one GUID lookup (bag overlays).
 -- includeDisenchant = false ignores disenchant marks (disenchant planning is off).
 function ns.GetSlotMark(bag, slot, includeDisenchant)
     local de = includeDisenchant and DisenchantMarks.count > 0
-    if SellMarks.count == 0 and BankMarks.count == 0 and not de then return nil end
+    if SellMarks.count == 0 and BankMarks.count == 0 and AuctionMarks.count == 0 and not de then return nil end
     local guid = GetGUID(bag, slot)
     if not guid then return nil end
     if SellMarks.count > 0 and SellMarks.marks[guid] then return "sell" end
     if BankMarks.count > 0 and BankMarks.marks[guid] then return "bank" end
+    if AuctionMarks.count > 0 and AuctionMarks.marks[guid] then return "auction" end
     if de and DisenchantMarks.marks[guid] then return "disenchant" end
     return nil
 end
@@ -378,7 +398,7 @@ function VP:Unmark(guid) return SellMarks:Unmark(guid) end
 function VP:UnmarkAll() SellMarks:UnmarkAll() end
 function VP:Toggle(bag, slot) return SellMarks:Toggle(bag, slot) end
 
--- Unmarks everything on this character: sale, disenchant and bank marks.
+-- Unmarks everything on this character: every set.
 function VP:ClearAll()
     for i = 1, #allSets do allSets[i]:UnmarkAll() end
 end
@@ -403,7 +423,9 @@ end
 -- Removes marks (every set) whose item is no longer in your bags (or bank, if it is open).
 -- Returns number removed.
 function VP:Prune()
-    if SellMarks.count == 0 and DisenchantMarks.count == 0 and BankMarks.count == 0 then return 0 end
+    local any = 0
+    for i = 1, #allSets do any = any + allSets[i].count end
+    if any == 0 then return 0 end
     local present = {}
     local function Collect(bags)
         for i = 1, #bags do
@@ -462,7 +484,7 @@ local DisableAddOn = (C_AddOns and C_AddOns.DisableAddOn) or DisableAddOn
 -- Adds the old marks this character's data doesn't have yet. Needed when BagPlanner already ran once
 -- without the stub (disabled or missing), so new data exists next to the old. Marks are keyed by GUID,
 -- so nothing clashes; an item already marked in any set keeps its current mark.
-local MARK_FIELDS = { "marks", "deMarks", "bankMarks" }
+local MARK_FIELDS = { "marks", "deMarks", "bankMarks", "aucMarks" }
 local function IsMarkedIn(char, guid)
     for _, field in ipairs(MARK_FIELDS) do
         local marks = char[field]
@@ -545,12 +567,17 @@ ns.RegisterEvent("ADDON_LOADED", function(_, name)
         if key == "ALT-J" or (key and key:find("BUTTON%d")) then BagPlannerDB.keybind = ns.DEFAULTS.keybind end
         BagPlannerDB.keyMigrated = true
     end
-    -- Installs from before disenchant / bank planning may already use X or N for another BagPlanner
-    -- key: the newer key gets no default then (the three keys must differ).
+    -- Installs from before disenchant / bank / auction planning may already use X, N or G for another
+    -- BagPlanner key: the newer key gets no default then (the keys must all differ).
     if BagPlannerDB.deKeybind == BagPlannerDB.keybind then BagPlannerDB.deKeybind = "" end
     local bankKey = BagPlannerDB.bankKeybind
     if bankKey ~= "" and (bankKey == BagPlannerDB.keybind or bankKey == BagPlannerDB.deKeybind) then
         BagPlannerDB.bankKeybind = ""
+    end
+    local ahKey = BagPlannerDB.ahKeybind
+    if ahKey ~= "" and (ahKey == BagPlannerDB.keybind or ahKey == BagPlannerDB.deKeybind
+        or ahKey == BagPlannerDB.bankKeybind) then
+        BagPlannerDB.ahKeybind = ""
     end
     BagPlannerCharDB = ApplyDefaults(BagPlannerCharDB or {}, ns.CHAR_DEFAULTS)
     ns.db = BagPlannerDB
@@ -578,6 +605,13 @@ function ns.RunCommand(msg)
             or "No disenchanter set on this realm. Type /bplan mailto Name.")
         return
     end
+    if word and strlower(word) == "ahto" then
+        if rest ~= "" then ns.SetAuctioneer(rest) end
+        local name = ns.GetAuctioneer()
+        ns.Print(name and ("Items marked for the auction house can be mailed to %s. ('/bplan ahto none' clears it.)"):format(name)
+            or "No auction character set on this realm. Type /bplan ahto Name.")
+        return
+    end
     if cmd == "settings" or cmd == "config" or cmd == "options" then
         if ns.OpenSettings then ns.OpenSettings() end
     elseif cmd == "" or cmd == "window" or cmd == "show" then
@@ -588,6 +622,8 @@ function ns.RunCommand(msg)
         if ns.ToggleDisenchantList then ns.ToggleDisenchantList() end
     elseif cmd == "bank" or cmd == "banklist" then
         if ns.ToggleBankList then ns.ToggleBankList() end
+    elseif cmd == "auction" or cmd == "auctions" or cmd == "ah" then
+        if ns.ToggleAuctionList then ns.ToggleAuctionList() end
     elseif cmd == "changelog" or cmd == "whatsnew" or cmd == "news" or cmd == "changes" then
         if ns.ToggleChangelog then ns.ToggleChangelog() end
     elseif cmd == "kofi" or cmd == "ko-fi" then
@@ -598,7 +634,7 @@ function ns.RunCommand(msg)
     elseif cmd == "deposit" then
         if ns.Depositor then ns.Depositor:Start(true) end
     elseif cmd == "mail" then
-        if ns.Mailer then ns.Mailer:Start() end
+        if ns.Mailer then ns.Mailer:StartAll() end
     elseif cmd == "plan" or cmd == "autoplan" then
         if ns.TogglePlanList then ns.TogglePlanList() end
     elseif cmd == "plan apply" or cmd == "apply" then
@@ -617,7 +653,7 @@ function ns.RunCommand(msg)
         VP:ClearAll()
         ns.Print("All marks cleared.")
     else
-        ns.Print("Commands: /bplan [window] | settings | vendor | disenchant | bank | changelog | plan | plan apply | plan undo | sell | deposit | mail | mailto Name | prune | clear | kofi")
+        ns.Print("Commands: /bplan [window] | settings | vendor | auction | disenchant | bank | changelog | plan | plan apply | plan undo | sell | deposit | mail | mailto Name | ahto Name | prune | clear | kofi")
         ns.Print(("Running on WoW %s (interface %d)."):format(ns.Compat.flavor, ns.Compat.interface))
     end
 end
