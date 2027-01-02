@@ -132,8 +132,9 @@ function ns.DecorateItemTooltip(tooltip, link, guid)
     if AddDisenchantInfo(tooltip, ns.db, link, link, 1, quality) then tooltip:Show() end
 end
 
-local function AddMarkedLine(tooltip, line, key, hasKey, auto)
+local function AddMarkedLine(tooltip, line, key, hasKey, auto, by)
     tooltip:AddLine(line)
+    if by then tooltip:AddLine("Marked by " .. by, HINT_GRAY, HINT_GRAY, HINT_GRAY) end
     if auto then
         -- Planner.lua's mark: unmarking it keeps the item out of the plan (char.planSkip).
         tooltip:AddLine("Planned by Auto-plan" .. (hasKey and (": press " .. KeyText(key) .. " to unmark and keep it") or ""),
@@ -146,6 +147,12 @@ end
 local function IsAuto(set, guid)
     local mark = set.marks and set.marks[guid]
     return mark ~= nil and mark.auto == true
+end
+
+-- The addon that set the mark through the API (API.lua), or nil.
+local function MarkedBy(set, guid)
+    local mark = set.marks and set.marks[guid]
+    return mark and mark.by or nil
 end
 
 -- The hint line, from the keys that apply to the hovered item (reused tables: no garbage per refresh).
@@ -180,23 +187,23 @@ function ns.DecorateTooltip(tooltip, guid, bag, slot)
     local added = false
 
     if VP:IsMarked(guid) then
-        AddMarkedLine(tooltip, MARKED_LINE, key, hasKey, IsAuto(SellMarks, guid))
+        AddMarkedLine(tooltip, MARKED_LINE, key, hasKey, IsAuto(SellMarks, guid), MarkedBy(SellMarks, guid))
         added = true
     elseif BankMarks:IsMarked(guid) then
-        AddMarkedLine(tooltip, BANK_MARKED_LINE, bankKey, hasBankKey)
+        AddMarkedLine(tooltip, BANK_MARKED_LINE, bankKey, hasBankKey, nil, MarkedBy(BankMarks, guid))
         added = true
     elseif AuctionMarks:IsMarked(guid) then
         -- With an auction character, this one mails it there (Mailer.lua): say to whom.
         local to = ns.Mailer:OtherRecipient("auction")
         AddMarkedLine(tooltip, to and (AH_MARKED_LINE:gsub(" %(BagPlanner%)", function()
             return ": mail to " .. to .. " (BagPlanner)"
-        end)) or AH_MARKED_LINE, ahKey, hasAHKey, IsAuto(AuctionMarks, guid))
+        end)) or AH_MARKED_LINE, ahKey, hasAHKey, IsAuto(AuctionMarks, guid), MarkedBy(AuctionMarks, guid))
         added = true
     elseif deOn and DisenchantMarks:IsMarked(guid) then
         -- A character that can't disenchant mails it to its disenchanter (Mailer.lua): say to whom.
         local to = not ns.KnowsDisenchant() and ns.GetDisenchanter()
         AddMarkedLine(tooltip, to and (DE_MARKED_LINE:gsub(" %(BagPlanner%)", ": mail to " .. to .. " (BagPlanner)"))
-            or DE_MARKED_LINE, deKey, hasDEKey, IsAuto(DisenchantMarks, guid))
+            or DE_MARKED_LINE, deKey, hasDEKey, IsAuto(DisenchantMarks, guid), MarkedBy(DisenchantMarks, guid))
         added = true
     elseif db.showHint then
         local n = 0

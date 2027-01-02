@@ -27,6 +27,10 @@ function ns.GetChangelogData()
 						"Untick Sell to vendors to keep everything that would go to a vendor.",
 						"Where: the Rules button on the Auto-plan tab.",
 					} },
+					{ name = "Other addons can mark items for you", line = "What you plan there is sold, listed or disenchanted here.", icon = 134067, more = {
+						"The item's tooltip says which addon marked it. Right-click it in the BagPlanner window to unmark it.",
+						"Your own marks are never changed by another addon.",
+					} },
 				} },
 				{ title = "Fixed", items = {
 					{ name = "Auto-plan leaves your own marks alone again", line = "In v1.9.0-beta1 it could change them, for example from bank to sell.", more = {

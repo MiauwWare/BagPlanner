@@ -99,7 +99,8 @@ ns.CHAR_DEFAULTS = {
     bankMarks = {}, -- marked for the bank:      same shape
     aucMarks = {},  -- marked for the auction house: same shape. An item is in at most one of the four.
     -- A mark made by Auto-plan has auto = true in its entry (Planner.lua owns those: it adds and removes
-    -- them; marks you make yourself are never touched by it).
+    -- them; marks you make yourself are never touched by it). One made by another addon (API.lua) has that
+    -- addon's name in by; everything but the tooltip and the API treats it like your own.
     planSkip = {},  -- [itemGUID] = time: "keep this one" (or you removed Auto-plan's mark): not planned again
     -- disenchant (no default): nil = follow the profession ("all" if this character knows Disenchant,
     -- else "tradable"), or the player's own choice "all" / "tradable" / "off" (Disenchant.lua; older
@@ -256,8 +257,8 @@ function MarkSet:IndexInBags()
 end
 
 -- Marks the item in bag/slot (and unmarks it in every other set). Returns true, or false + reason.
--- auto: the mark is Auto-plan's (Planner.lua), not the player's.
-function MarkSet:Mark(bag, slot, auto)
+-- auto: the mark is Auto-plan's (Planner.lua), not the player's. by: the name of the addon that set it (API.lua).
+function MarkSet:Mark(bag, slot, auto, by)
     if not self.marks then return false, "not loaded yet" end
     local guid = GetGUID(bag, slot)
     if not guid then return false, "could not identify that item" end
@@ -277,6 +278,7 @@ function MarkSet:Mark(bag, slot, auto)
         count = info.stackCount or 1,
         markedAt = time(),
         auto = auto or nil,
+        by = by or nil,
     }
     ns.FireMarksChanged()
     return true

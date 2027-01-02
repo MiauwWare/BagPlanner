@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks that Auto-plan never changes a mark the player made, in a small simulated client (Lua 5.1, like the game).
+"""Checks that Auto-plan never changes a mark the player or another addon made, in a small simulated client (Lua 5.1, like the game).
 
     <agent-skills>/.venv/Scripts/python.exe tools/test_auto_plan.py        (needs the package lupa)
 
@@ -88,6 +88,11 @@ for _, kind in ipairs({ "bank", "auction", "sell" }) do
     end
 end
 assert(SETS.disenchant:Mark(0, 3)) NS.Plan.Apply(true) Same(Marks("robe"), "disenchant", "the player marked it for disenchanting")
+
+-- The same for a mark made by another addon (API.lua), and the list names that addon
+SETS.sell:Unmark("junk") wipe(NS.char.planSkip)
+assert(SETS.bank:Mark(0, 1, nil, "Purrfit")) NS.Plan.Apply(true) Same(Marks("junk"), "bank", "another addon marked it")
+for _, e in ipairs(NS.Plan.Build().entries) do if e.guid == "junk" then Same(e.note, "marked by Purrfit", "what the list says") end end
 '''
 
 
